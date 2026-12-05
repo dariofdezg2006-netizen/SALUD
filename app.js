@@ -150,14 +150,17 @@ function render(anim = false) {
   ({ hoy: renderHoy, historial: renderHist, progreso: renderProg, ajustes: renderAjustes })[tab]();
 }
 
-// ---------- HOY ----------
-function gauge(val, unit, frac, color, label, i) {
-  const C = 226.2, f = Math.max(0, Math.min(1, frac || 0));
-  return `<div class="stat rise" style="--i:${i}"><svg class="gauge" viewBox="0 0 100 100" style="--gc:${color}">
-    <circle class="tick spin" cx="50" cy="50" r="46" fill="none" stroke-width="1" stroke-dasharray="1.5 5"/>
-    <circle class="bgc" cx="50" cy="50" r="36" fill="none" stroke-width="5"/>
-    <circle class="fg" cx="50" cy="50" r="36" fill="none" stroke-width="5" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}" transform="rotate(-90 50 50)"/>
-    <text class="v" x="50" y="56">${val}</text></svg><div class="gi">${icon(label)}</div></div>`;
+// ---------- HOY: núcleo central ----------
+const ORDER = ['sueno', 'entreno', 'comida', 'peso', 'estado', 'cabeza'];
+let reactorOpen = false, rot = 0;
+
+function arc(r, a0, a1) {
+  const p = a => [150 + r * Math.cos(a * Math.PI / 180), 150 + r * Math.sin(a * Math.PI / 180)];
+  const [x0, y0] = p(a0), [x1, y1] = p(a1);
+  return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${r} ${r} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
+}
+function mini(ic, val, color) {
+  return `<div class="mini" style="--mc:${color}">${icon(ic)}<b>${val}</b></div>`;
 }
 
 function renderHoy() {
@@ -165,68 +168,109 @@ function renderHoy() {
   const s = db.settings;
   const dias = s.fightDate ? daysBetween(today(), s.fightDate) : null;
   $('#title').textContent = isToday ? 'Hoy' : fmtShort(k);
-  $('#subtitle').innerHTML = fmtDay(k) + (dias !== null && dias >= 0 ? ` · <span style="color:var(--warn)">T-${dias} combate</span>` : '') +
-    (isToday ? '' : ' · <a href="#" id="go-today">volver a hoy</a>');
+  $('#subtitle').innerHTML = fmtDay(k) + (dias !== null && dias >= 0 ? ` · <span style="color:var(--warn)">T-${dias}</span>` : '') +
+    (isToday ? '' : ' · <a href="#" id="go-today">hoy</a>');
 
   const items = byDay(k);
   const has = t => items.some(e => e.type === t);
-  const st = t => { const e = items.filter(x => x.type === t).pop(); return e ? summary(e) : 'Pendiente'; };
   const hadSparring = items.some(e => e.type === 'entreno' && (e.data.tipos || []).includes('Sparring'));
-  const headAlert = hadSparring && !has('cabeza');
-  const comidas = items.filter(e => e.type === 'comida').length;
   const headSymptoms = items.some(e => e.type === 'cabeza' && ((e.data.sintomas || []).length || (e.data.alarmas || []).length));
+  const state = t => t === 'cabeza' && ((hadSparring && !has('cabeza')) || headSymptoms) ? 'alert' : has(t) ? 'done' : '';
+  const done = ORDER.filter(t => state(t) === 'done').length;
 
-  // indicadores
+  // datos rápidos
   const pesoUlt = ofType('peso').sort((a, b) => b.ts - a.ts)[0];
   const cat = Number(s.categoria);
-  let g1;
-  if (!pesoUlt) g1 = gauge('--', 'KG', 0, 'var(--c)', 'peso', 0);
-  else if (cat) { const diff = pesoUlt.data.kg - cat;
-    g1 = gauge(pesoUlt.data.kg, diff > 0 ? `+${diff.toFixed(1)} / ${cat}` : `OK / ${cat}`, diff > 0 ? 1 - diff / 6 : 1, diff > 0 ? (diff > 3 ? 'var(--bad)' : 'var(--warn)') : 'var(--ok)', 'peso', 0);
-  } else g1 = gauge(pesoUlt.data.kg, 'KG', 1, 'var(--c)', 'peso', 0);
+  const pc = !pesoUlt ? 'var(--muted)' : !cat ? 'var(--c)' : pesoUlt.data.kg <= cat ? 'var(--ok)' : pesoUlt.data.kg - cat > 3 ? 'var(--bad)' : 'var(--warn)';
   const sl = ofType('sueno').sort((a, b) => b.ts - a.ts)[0];
   const h = sl ? sleepHours(sl.data) : null;
-  const g2 = gauge(h ?? '--', 'HORAS', h ? h / 8 : 0, h == null ? 'var(--c)' : h >= 7.5 ? 'var(--ok)' : h >= 6.5 ? 'var(--c)' : 'var(--warn)', 'sueno', 1);
+  const hc = h == null ? 'var(--muted)' : h >= 7.5 ? 'var(--ok)' : h >= 6.5 ? 'var(--c)' : 'var(--warn)';
   const ac = acwr(today()), wl = weekLoad(today());
-  const g3 = gauge(wl, ac.ratio ? 'A:C ' + ac.ratio : 'CARGA 7D', ac.ratio ? ac.ratio / 2 : Math.min(1, wl / 2500), ac.ratio ? ac.color : 'var(--c)', 'entreno', 2);
+
+  const segs = ORDER.map((t, i) => { const a = -90 + i * 60; return `<path class="seg ${state(t)}" d="${arc(140, a - 22, a + 22)}"/>`; }).join('');
+  const links = ORDER.map((t, i) => { const a = (-90 + i * 60) * Math.PI / 180;
+    return `<line class="link ${state(t)}" x1="${150 + 52 * Math.cos(a)}" y1="${150 + 52 * Math.sin(a)}" x2="${150 + 84 * Math.cos(a)}" y2="${150 + 84 * Math.sin(a)}"/>`; }).join('');
+  const pips = ORDER.map((t, i) => { const a = (-90 + i * 60) * Math.PI / 180;
+    return `<circle class="pip ${state(t)}" cx="${150 + 30 * Math.cos(a)}" cy="${150 + 30 * Math.sin(a)}" r="3"/>`; }).join('');
 
   const w = db.water[k] || 0;
-  let i = 3;
   $('#view').innerHTML = `
-    <div class="stats">${g1}${g2}${g3}</div>
-    ${headAlert ? `<div class="note rise" style="--i:${i++}">${icon('cabeza')} Chequeo tras sparring</div>` : ''}
-    <div class="grid">
-      ${big('sueno', has('sueno'), st('sueno'), false, i++)}
-      ${big('entreno', has('entreno'), has('entreno') ? items.filter(e => e.type === 'entreno').length + ' ses. · ' + st('entreno') : 'Pendiente', false, i++)}
-      ${big('comida', has('comida'), comidas ? comidas + ' registrada(s)' : 'Foto y listo', false, i++)}
-      ${big('peso', has('peso'), st('peso'), false, i++)}
-      ${big('estado', has('estado'), st('estado'), false, i++)}
-      ${big('cabeza', has('cabeza') && !headSymptoms, has('cabeza') ? st('cabeza') : 'Tras sparring', headAlert || headSymptoms, i++)}
+    <div class="reactor ${reactorOpen ? 'open' : ''}" id="reactor">
+      <svg viewBox="0 0 300 300" class="rings">
+        <circle class="r-tick spin-cw" cx="150" cy="150" r="146" stroke-dasharray="1 4.1"/>
+        <g id="rot-g" transform="rotate(${rot} 150 150)">${segs}${links}</g>
+        <circle class="r-thin" cx="150" cy="150" r="126"/>
+        <circle class="r-dash spin-ccw" cx="150" cy="150" r="118" stroke-dasharray="22 6 4 6"/>
+        <circle class="r-thin" cx="150" cy="150" r="66"/>
+        <circle class="r-seg spin-cw2" cx="150" cy="150" r="58" stroke-dasharray="40 8"/>
+        <circle class="r-core" cx="150" cy="150" r="46"/>
+        <circle class="r-dash spin-ccw" cx="150" cy="150" r="40" stroke-dasharray="2 3"/>
+        ${pips}
+        <g class="plus"><path d="M150 138v24M138 150h24"/></g>
+      </svg>
+      <button class="core-hit" id="core" aria-label="Registrar"></button>
+      ${ORDER.map((t, i) => `<button class="node ${state(t)}" data-type="${t}" data-i="${i}" aria-label="${TYPES[t].lb}" style="--d:${i * 35}ms">${TYPES[t].em}</button>`).join('')}
     </div>
-    <div class="card water rise" style="--i:${i++}">
+    <div class="minis">
+      ${mini('peso', pesoUlt ? pesoUlt.data.kg : '--', pc)}
+      ${mini('sueno', h ?? '--', hc)}
+      ${mini('entreno', wl, ac.ratio ? ac.color : 'var(--c)')}
+      ${mini('lista', done + '/6', done === 6 ? 'var(--ok)' : 'var(--c)')}
+    </div>
+    <div class="card water">
       <div class="row"><span class="wi">${icon('agua')}</span>
         <div class="cells">${Array.from({ length: 10 }, (_, j) => `<i class="${j < w ? 'on' : ''}"></i>`).join('')}</div></div>
       <div class="row"><button class="pill small round" id="w-sub">−</button><button class="pill primary round" id="w-add">+</button></div>
     </div>
-    <div class="row between rise" style="--i:${i++}">
+    <div class="row between">
       <button class="pill small round" id="d-prev">‹</button>
       <button class="toggle" id="show-day">${icon('lista')}<span>${items.length}</span></button>
       <button class="pill small round" id="d-next" ${isToday ? 'disabled style="opacity:.25"' : ''}>›</button>
     </div>
     <div class="card" id="day-list" ${showDay ? '' : 'hidden'} style="margin-top:10px">${items.length ? '' : '<div class="muted">Sin registros.</div>'}</div>`;
   fillEntries($('#day-list'), items);
+  placeNodes();
+  wireReactor();
 
-  document.querySelectorAll('.big').forEach(b => b.onclick = () => openForm(b.dataset.type));
   $('#w-add').onclick = () => { db.water[k] = w + 1; save(); vib(); render(); };
   $('#w-sub').onclick = () => { db.water[k] = Math.max(0, w - 1); save(); render(); };
   $('#show-day').onclick = () => { showDay = !showDay; render(); };
-  $('#d-prev').onclick = () => { viewDate = addDays(viewDate, -1); render(true); };
-  $('#d-next').onclick = () => { if (!isToday) { viewDate = addDays(viewDate, 1); render(true); } };
-  const gt = $('#go-today'); if (gt) gt.onclick = ev => { ev.preventDefault(); viewDate = today(); render(true); };
+  $('#d-prev').onclick = () => { viewDate = addDays(viewDate, -1); render(); };
+  $('#d-next').onclick = () => { if (!isToday) { viewDate = addDays(viewDate, 1); render(); } };
+  const gt = $('#go-today'); if (gt) gt.onclick = ev => { ev.preventDefault(); viewDate = today(); render(); };
 }
-function big(t, done, st, alert, i) {
-  return `<button class="big rise ${done ? 'done' : ''} ${alert ? 'alert' : ''}" style="--i:${i}" data-type="${t}" aria-label="${TYPES[t].lb}"><i class="dot"></i>
-    <span class="em">${TYPES[t].em}</span></button>`;
+
+// Coloca los iconos alrededor del núcleo (36% del tamaño = radio 108 de 300)
+function placeNodes() {
+  const r = $('#reactor'); if (!r) return;
+  r.querySelectorAll('.node').forEach(n => {
+    const a = (-90 + n.dataset.i * 60 + rot) * Math.PI / 180;
+    n.style.left = reactorOpen ? `${50 + 36 * Math.cos(a)}%` : '50%';
+    n.style.top = reactorOpen ? `${50 + 36 * Math.sin(a)}%` : '50%';
+  });
+  const g = $('#rot-g'); if (g) g.setAttribute('transform', `rotate(${rot} 150 150)`);
+}
+
+// Toca el núcleo para desplegar; arrastra en círculo para girar; toca un icono para registrar
+function wireReactor() {
+  const r = $('#reactor');
+  let down = null;
+  const angle = e => { const b = r.getBoundingClientRect(); return Math.atan2(e.clientY - (b.top + b.height / 2), e.clientX - (b.left + b.width / 2)) * 180 / Math.PI; };
+  r.onpointerdown = e => { down = { x: e.clientX, y: e.clientY, a: angle(e), rot, target: e.target, moved: false }; };
+  r.onpointermove = e => {
+    if (!down || !reactorOpen) return;
+    if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { down.moved = true; r.classList.add('dragging'); try { r.setPointerCapture(e.pointerId); } catch {} }
+    if (down.moved) { let d = angle(e) - down.a; rot = down.rot + d; placeNodes(); }
+  };
+  const up = () => {
+    if (!down) return;
+    const d = down; down = null; r.classList.remove('dragging');
+    if (d.moved) return;
+    const node = d.target.closest && d.target.closest('.node');
+    if (node && reactorOpen) { vib(); openForm(node.dataset.type); return; }
+    if (d.target.closest && d.target.closest('#core')) { reactorOpen = !reactorOpen; vib(); r.classList.toggle('open', reactorOpen); placeNodes(); }
+  };
+  r.onpointerup = up; r.onpointercancel = () => { down = null; r.classList.remove('dragging'); };
 }
 
 function fillEntries(el, items) {

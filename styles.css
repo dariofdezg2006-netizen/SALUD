@@ -238,3 +238,54 @@ input[type=number], input[type=time], input[type=text], input[type=date], textar
 .note { display: flex; align-items: center; gap: 10px; color: var(--warn); }
 .note svg.ic { width: 24px; height: 24px; }
 svg.chart .bar { rx: 4px; }
+
+/* v5: sin transiciones de aparición */
+.rise, .sheet > *, .top::after, .cells i.on, .toast { animation: none !important; }
+svg.chart .ln { animation: none; stroke-dashoffset: 0; stroke-dasharray: none; }
+svg.chart .bar { animation: none; }
+.sheet { animation: fade .15s both; }
+.sheet-bg { animation: none; }
+
+/* núcleo central */
+.reactor { position: relative; width: min(92vw, 360px); aspect-ratio: 1; margin: 4px auto 6px; touch-action: none; user-select: none; -webkit-user-select: none; }
+.reactor .rings { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rings circle, .rings path, .rings line { fill: none; stroke: var(--c); }
+.r-tick { stroke-width: 6; opacity: .35; }
+.r-thin { stroke-width: 1; opacity: .5; }
+.r-dash { stroke-width: 2; opacity: .55; }
+.r-seg { stroke-width: 6; opacity: .45; }
+.r-core { stroke-width: 2; filter: drop-shadow(0 0 6px var(--c)) drop-shadow(0 0 14px rgba(0,212,255,.5)); }
+.rings .seg { stroke-width: 4; stroke-linecap: round; opacity: .35; }
+.rings .seg.done { stroke: var(--ok); opacity: 1; filter: drop-shadow(0 0 4px var(--ok)); }
+.rings .seg.alert { stroke: var(--warn); opacity: 1; filter: drop-shadow(0 0 4px var(--warn)); }
+.rings .link { stroke-width: 1; stroke-dasharray: 2 3; opacity: 0; transition: opacity .3s; }
+.reactor.open .rings .link { opacity: .6; }
+.rings .link.done { stroke: var(--ok); } .rings .link.alert { stroke: var(--warn); }
+.rings .pip { fill: rgba(0, 212, 255, .2); stroke: none; }
+.rings .pip.done { fill: var(--ok); filter: drop-shadow(0 0 3px var(--ok)); }
+.rings .pip.alert { fill: var(--warn); }
+.rings .plus path { stroke-width: 2.5; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
+.rings .plus { transform-origin: 150px 150px; transition: transform .35s cubic-bezier(.3, 1.4, .5, 1); }
+.reactor.open .plus { transform: rotate(45deg); }
+.spin-cw { transform-origin: 150px 150px; animation: spin 60s linear infinite; }
+.spin-cw2 { transform-origin: 150px 150px; animation: spin 24s linear infinite; }
+.spin-ccw { transform-origin: 150px 150px; animation: spin 40s linear infinite reverse; }
+.reactor:not(.open) .r-core { animation: breathe 2.6s ease-in-out infinite; }
+@keyframes breathe { 50% { stroke-width: 3.5; } }
+.core-hit { position: absolute; left: 50%; top: 50%; width: 34%; height: 34%; transform: translate(-50%, -50%); border-radius: 50%;
+  background: none; border: 0; z-index: 1; }
+.node { position: absolute; left: 50%; top: 50%; width: 19%; aspect-ratio: 1; transform: translate(-50%, -50%) scale(.3); opacity: 0;
+  border-radius: 50%; background: #000; border: 1.5px solid var(--c); color: var(--c); display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 10px rgba(0, 212, 255, .35); z-index: 2; pointer-events: none;
+  transition: left .45s cubic-bezier(.3, 1.3, .5, 1) var(--d), top .45s cubic-bezier(.3, 1.3, .5, 1) var(--d), transform .45s cubic-bezier(.3, 1.3, .5, 1) var(--d), opacity .25s var(--d); }
+.node .ic { width: 55%; height: 55%; stroke-width: 1.4; filter: drop-shadow(0 0 4px currentColor); }
+.reactor.open .node { transform: translate(-50%, -50%) scale(1); opacity: 1; pointer-events: auto; }
+.reactor.dragging .node { transition: none; }
+.node:active { background: rgba(0, 212, 255, .15); }
+.node.done { border-color: var(--ok); color: var(--ok); box-shadow: 0 0 10px rgba(0, 255, 163, .35); }
+.node.alert { border-color: var(--warn); color: var(--warn); box-shadow: 0 0 12px rgba(255, 176, 32, .5); }
+
+.minis { display: flex; justify-content: space-between; gap: 6px; margin: 6px 2px 14px; }
+.mini { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 4px; border: 1px solid var(--line-soft); border-radius: 999px; color: var(--mc); }
+.mini .ic { width: 18px; height: 18px; }
+.mini b { font-family: var(--mono); font-weight: 500; font-size: 14px; color: var(--text); }

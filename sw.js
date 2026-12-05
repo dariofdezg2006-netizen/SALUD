@@ -1,5 +1,5 @@
 // Cachea la app para que funcione sin conexión. Sube VERSION al cambiar archivos.
-const VERSION = 'salud-v4';
+const VERSION = 'salud-v5';
 const FILES = ['./', 'index.html', 'styles.css', 'app.js', 'manifest.webmanifest', 'icons/icon-180.png', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
