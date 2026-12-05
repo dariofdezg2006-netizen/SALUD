@@ -289,3 +289,8 @@ svg.chart .bar { animation: none; }
 .mini { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 9px 4px; border: 1px solid var(--line-soft); border-radius: 999px; color: var(--mc); }
 .mini .ic { width: 18px; height: 18px; }
 .mini b { font-family: var(--mono); font-weight: 500; font-size: 14px; color: var(--text); }
+
+/* v6: Hoy sin fecha ni hora */
+.on-hoy .top .sys { display: none; }
+.on-hoy .top #subtitle:empty { display: none; }
+.on-hoy .reactor { margin-top: 18px; margin-bottom: 22px; }

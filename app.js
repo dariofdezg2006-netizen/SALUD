@@ -146,6 +146,7 @@ document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(
 document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = icon(e.dataset.ic));
 
 function render(anim = false) {
+  document.body.classList.toggle('on-hoy', tab === 'hoy');
   $('#view').classList.toggle('still', !anim);
   ({ hoy: renderHoy, historial: renderHist, progreso: renderProg, ajustes: renderAjustes })[tab]();
 }
@@ -168,8 +169,7 @@ function renderHoy() {
   const s = db.settings;
   const dias = s.fightDate ? daysBetween(today(), s.fightDate) : null;
   $('#title').textContent = isToday ? 'Hoy' : fmtShort(k);
-  $('#subtitle').innerHTML = fmtDay(k) + (dias !== null && dias >= 0 ? ` · <span style="color:var(--warn)">T-${dias}</span>` : '') +
-    (isToday ? '' : ' · <a href="#" id="go-today">hoy</a>');
+  $('#subtitle').innerHTML = isToday ? '' : '<a href="#" id="go-today">volver a hoy</a>';
 
   const items = byDay(k);
   const has = t => items.some(e => e.type === t);
@@ -211,12 +211,6 @@ function renderHoy() {
       <button class="core-hit" id="core" aria-label="Registrar"></button>
       ${ORDER.map((t, i) => `<button class="node ${state(t)}" data-type="${t}" data-i="${i}" aria-label="${TYPES[t].lb}" style="--d:${i * 35}ms">${TYPES[t].em}</button>`).join('')}
     </div>
-    <div class="minis">
-      ${mini('peso', pesoUlt ? pesoUlt.data.kg : '--', pc)}
-      ${mini('sueno', h ?? '--', hc)}
-      ${mini('entreno', wl, ac.ratio ? ac.color : 'var(--c)')}
-      ${mini('lista', done + '/6', done === 6 ? 'var(--ok)' : 'var(--c)')}
-    </div>
     <div class="card water">
       <div class="row"><span class="wi">${icon('agua')}</span>
         <div class="cells">${Array.from({ length: 10 }, (_, j) => `<i class="${j < w ? 'on' : ''}"></i>`).join('')}</div></div>
@@ -224,7 +218,7 @@ function renderHoy() {
     </div>
     <div class="row between">
       <button class="pill small round" id="d-prev">‹</button>
-      <button class="toggle" id="show-day">${icon('lista')}<span>${items.length}</span></button>
+      <button class="toggle" id="show-day">${icon('lista')}</button>
       <button class="pill small round" id="d-next" ${isToday ? 'disabled style="opacity:.25"' : ''}>›</button>
     </div>
     <div class="card" id="day-list" ${showDay ? '' : 'hidden'} style="margin-top:10px">${items.length ? '' : '<div class="muted">Sin registros.</div>'}</div>`;
