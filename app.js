@@ -206,7 +206,7 @@ function renderHoy() {
       <svg viewBox="0 0 300 300" class="rings layer spin-ccw"><circle class="r-dash" cx="150" cy="150" r="118" stroke-dasharray="22 6 4 6"/></svg>
       <svg viewBox="0 0 300 300" class="rings layer spin-cw2"><circle class="r-seg" cx="150" cy="150" r="58" stroke-dasharray="40 8"/></svg>
       <svg viewBox="0 0 300 300" class="rings layer spin-ccw2"><circle class="r-dash" cx="150" cy="150" r="40" stroke-dasharray="2 3"/></svg>
-      <div class="glow"></div>
+      <div class="glow"></div><div class="shock"></div>
       <svg viewBox="0 0 300 300" class="rings layer" id="rot-svg" style="transform:rotate(${rot}deg)">${segs}${links}</svg>
       <svg viewBox="0 0 300 300" class="rings layer">
         <circle class="r-thin" cx="150" cy="150" r="126"/>
@@ -272,7 +272,7 @@ function wireReactor() {
     if (d.moved) return;
     const node = d.target.closest && d.target.closest('.node');
     if (node && reactorOpen) { vib(); openForm(node.dataset.type, null, node); return; }
-    if (d.target.closest && d.target.closest('#core')) { reactorOpen = !reactorOpen; vib(); r.classList.toggle('open', reactorOpen); placeNodes(); }
+    if (d.target.closest && d.target.closest('#core')) { reactorOpen = !reactorOpen; vib(); r.classList.toggle('open', reactorOpen); r.classList.remove('burst'); void r.offsetWidth; r.classList.add('burst'); placeNodes(); }
   };
   r.onpointerup = up; r.onpointercancel = () => { down = null; r.classList.remove('dragging'); };
 }
@@ -460,7 +460,7 @@ function wireForm() {
       const k = g.dataset.key, v = c.dataset.v;
       if (g.dataset.multi === '1') { const a = d[k] || (d[k] = []); a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); }
       else d[k] = d[k] === v ? '' : v;
-      vib();
+      vib(); pop(c);
       g.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', g.dataset.multi === '1' ? d[k].includes(x.dataset.v) : d[k] === x.dataset.v));
       if (k === 'tipos') $('#sp-box').classList.toggle('off', !d.tipos.includes('Sparring'));
       updateCalcs();
@@ -469,13 +469,13 @@ function wireForm() {
   sh.querySelectorAll('.dots').forEach(g => {
     g.querySelectorAll('.dotb').forEach(b => b.onclick = () => {
       const k = g.dataset.key, v = Number(b.dataset.v);
-      d[k] = d[k] === v ? 0 : v; vib();
+      d[k] = d[k] === v ? 0 : v; vib(); pop(b);
       g.querySelectorAll('.dotb').forEach(x => x.classList.toggle('on', Number(x.dataset.v) <= d[k]));
       if (LVL[k]) d[LVL[k][0]] = LVL[k][1][d[k] - 1] || '';
     });
   });
   sh.querySelectorAll('.rseg').forEach(p => p.onclick = () => {
-    const v = Number(p.dataset.v); d.rpe = d.rpe === v ? 0 : v; vib();
+    const v = Number(p.dataset.v); d.rpe = d.rpe === v ? 0 : v; vib(); pop($('#rpe-v'));
     sh.querySelectorAll('.rseg').forEach(x => x.classList.toggle('on', Number(x.dataset.v) <= d.rpe));
     updateCalcs();
   });
@@ -514,6 +514,7 @@ function wireForm() {
   };
   updateCalcs();
 }
+function pop(el) { if (!el) return; el.classList.remove('pop'); void el.getBoundingClientRect(); el.classList.add('pop'); }
 function showPrev(url) { const i = $('#ph-img'); i.src = url; i.hidden = false; $('#ph-wrap').classList.add('has'); $('#ph-x').hidden = false; }
 
 function updateCalcs() {
@@ -543,6 +544,8 @@ async function saveForm() {
   if (f.type === 'peso' && !(d.kg > 20)) return toast('Pon un peso válido');
   if (f.type === 'entreno' && !d.tipos.length) return toast('Elige qué has hecho');
   delete d.intLvl; delete d.golpesLvl;
+  const sb = $('#f-save'); sb.classList.add('done'); sb.disabled = true; vib();
+  await new Promise(r => setTimeout(r, 320));
   let photo = f.photoId;
   if (f.removePhoto && photo) { photoDel(photo); photo = null; }
   if (f.photoBlob) { if (photo) photoDel(photo); photo = uid(); await photoPut(photo, f.photoBlob); }
@@ -676,25 +679,118 @@ function weeklyReport() {
 
 function weeklyTips() { weeklyReport(); return weeklyReport.tips; }
 
+let progRange = 30;
+// Anillo de progreso grande con icono y valor
+function pRing(ic, val, frac, color, sub) {
+  const C = 2 * Math.PI * 40, f = Math.max(0.001, Math.min(1, frac || 0));
+  return `<div class="pring" style="--pc:${color}"><svg viewBox="0 0 100 100">
+    <circle cx="50" cy="50" r="47" class="pr-tick" stroke-dasharray="1 3.9"/>
+    <circle cx="50" cy="50" r="40" class="pr-bg"/>
+    <circle cx="50" cy="50" r="40" class="pr-fg" stroke-dasharray="${C.toFixed(1)}" style="--off:${(C * (1 - f)).toFixed(1)};--full:${C.toFixed(1)}" transform="rotate(-90 50 50)"/>
+    <text x="50" y="54" class="pr-v">${val}</text></svg>
+    <div class="pr-l">${icon(ic)}<span>${sub}</span></div></div>`;
+}
+// Cuadrícula semanal: qué apuntaste cada día
+function weekGrid() {
+  const t = today(), days = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
+  const L = ['D', 'L', 'M', 'X', 'J', 'V', 'S'];
+  return `<div class="wgrid">
+    <div class="wg-col lab">${ORDER.map(o => `<i>${icon(o)}</i>`).join('')}</div>
+    ${days.map((k, j) => { const it = byDay(k);
+      return `<div class="wg-col ${k === t ? 'now' : ''}">${ORDER.map((o, r) => {
+        const e = it.filter(x => x.type === o), on = e.length > 0;
+        const bad = o === 'cabeza' && e.some(x => (x.data.sintomas || []).length || (x.data.alarmas || []).length);
+        return `<b class="${on ? (bad ? 'bad' : 'on') : ''}" style="--dl:${(j * 6 + r) * 18}ms"></b>`; }).join('')}<span>${L[parseD(k).getDay()]}</span></div>`; }).join('')}
+  </div>`;
+}
+// Curva suave (Catmull-Rom → Bézier)
+function smooth(P) {
+  if (P.length < 2) return '';
+  let d = `M${P[0][0].toFixed(1)} ${P[0][1].toFixed(1)}`;
+  for (let i = 0; i < P.length - 1; i++) {
+    const p0 = P[i - 1] || P[i], p1 = P[i], p2 = P[i + 1], p3 = P[i + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += `C${c1[0].toFixed(1)} ${c1[1].toFixed(1)} ${c2[0].toFixed(1)} ${c2[1].toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`;
+  }
+  return d;
+}
+function weightChart(n, cat) {
+  const pts = series('peso', es => es[es.length - 1].data.kg, n);
+  const vals = pts.filter(p => p.v != null);
+  if (vals.length < 2) return '<div class="empty">Apunta tu peso 2 días para ver la curva</div>';
+  const W = 340, H = 170, T = 16, B = 22;
+  let lo = Math.min(...vals.map(p => p.v), cat || Infinity) - .4, hi = Math.max(...vals.map(p => p.v), cat || -Infinity) + .4;
+  const x = i => 8 + i * (W - 16) / (n - 1), y = v => T + (hi - v) / (hi - lo) * (H - T - B);
+  const P = pts.map((p, i) => p.v == null ? null : [x(i), y(p.v)]).filter(Boolean);
+  const line = smooth(P), last = P[P.length - 1], lastV = vals[vals.length - 1].v, firstV = vals[0].v, diff = lastV - firstV;
+  const area = `${line}L${last[0]} ${H - B}L${P[0][0]} ${H - B}Z`;
+  const ref = cat ? `<line x1="8" x2="${W - 8}" y1="${y(cat)}" y2="${y(cat)}" class="refl"/><text x="${W - 8}" y="${y(cat) - 5}" class="reft" text-anchor="end">${cat}</text>` : '';
+  return `<div class="wc-head"><b>${lastV.toFixed(1)}</b><span class="${diff > 0 ? 'up' : 'down'}">${diff > 0 ? '▲' : '▼'} ${Math.abs(diff).toFixed(1)}</span></div>
+    <svg class="chart pchart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="wg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00d4ff" stop-opacity=".22"/><stop offset="1" stop-color="#00d4ff" stop-opacity="0"/></linearGradient></defs>
+    <path d="${area}" fill="url(#wg)" class="parea"/>${ref}
+    <path d="${line}" class="pline" pathLength="1"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="9" class="pdot-h"/><circle cx="${last[0]}" cy="${last[1]}" r="4" class="pdot"/>
+    <text x="8" y="${H - 4}" class="axt">${fmtShort(pts[0].k)}</text><text x="${W - 8}" y="${H - 4}" class="axt" text-anchor="end">hoy</text></svg>`;
+}
+function sleepBars() {
+  const pts = series('sueno', es => sleepHours(es[es.length - 1].data), 14);
+  if (!pts.some(p => p.v)) return '<div class="empty">Sin noches apuntadas</div>';
+  const vals = pts.filter(p => p.v).map(p => p.v), avg = vals.reduce((a, b) => a + b) / vals.length;
+  return `<div class="wc-head"><b>${avg.toFixed(1)}</b><span class="unit">h de media</span></div>
+    <div class="sbars">${pts.map((p, i) => { const h = Math.min(1, (p.v || 0) / 10);
+      const c = !p.v ? '' : p.v >= 7.5 ? 'ok' : p.v >= 6.5 ? '' : 'low';
+      return `<div class="sb"><i class="${c}" style="--h:${h};--dl:${i * 30}ms"></i></div>`; }).join('')}<div class="sb-ref" style="bottom:80%"></div></div>`;
+}
+function loadBars() {
+  const weeks = Array.from({ length: 8 }, (_, i) => weekLoad(addDays(today(), -7 * (7 - i))));
+  if (!weeks.some(Boolean)) return '<div class="empty">Sin entrenos todavía</div>';
+  const hi = Math.max(...weeks);
+  return `<div class="lbars">${weeks.map((v, i) => `<div class="lb ${i === 7 ? 'now' : ''}"><i style="--h:${v / hi};--dl:${i * 40}ms"></i></div>`).join('')}</div>`;
+}
+// Medidor semicircular de fatiga con aguja
+function acwrGauge(ac) {
+  const r = ac.ratio, ang = r == null ? -90 : -90 + Math.max(0, Math.min(2, r)) / 2 * 180;
+  const arcP = (a0, a1, cls) => { const p = a => [100 + 80 * Math.cos((a - 180) * Math.PI / 180), 100 + 80 * Math.sin((a - 180) * Math.PI / 180)];
+    const [x0, y0] = p(a0), [x1, y1] = p(a1); return `<path class="${cls}" d="M${x0.toFixed(1)} ${y0.toFixed(1)}A80 80 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}"/>`; };
+  return `<div class="agauge"><svg viewBox="0 0 200 118">
+    ${arcP(0, 72, 'z low')}${arcP(73, 117, 'z ok')}${arcP(118, 135, 'z mid')}${arcP(136, 180, 'z hi')}
+    <g class="needle" style="--a:${ang}deg"><line x1="100" y1="100" x2="100" y2="34"/><circle cx="100" cy="100" r="6"/></g>
+    </svg><div class="ag-num" style="color:${ac.color}">${r ?? '—'}</div>
+    <div class="ag-txt" style="color:${ac.color}">${esc(ac.txt)}</div></div>`;
+}
+
 function renderProg() {
   $('#title').textContent = 'Progreso';
   $('#subtitle').textContent = '';
-  const cat = Number(db.settings.categoria) || null;
-  const peso = series('peso', es => es[es.length - 1].data.kg, 60);
-  const sueno = series('sueno', es => sleepHours(es[es.length - 1].data), 14);
-  const weeks = Array.from({ length: 8 }, (_, i) => { const end = addDays(today(), -7 * (7 - i)); return { k: end, v: weekLoad(end) }; });
-  const ac = acwr(today());
+  const s = db.settings, cat = Number(s.categoria) || null;
+  const pesoUlt = ofType('peso').sort((a, b) => b.ts - a.ts)[0];
+  const kg = pesoUlt?.data.kg;
+  const wFrac = !kg ? 0 : !cat ? 1 : kg <= cat ? 1 : Math.max(.05, 1 - (kg - cat) / 5);
+  const wCol = !kg ? 'var(--muted)' : !cat || kg <= cat ? 'var(--ok)' : kg - cat > 3 ? 'var(--bad)' : 'var(--warn)';
+  const sl = series('sueno', es => sleepHours(es[es.length - 1].data), 7).filter(p => p.v);
+  const sAvg = sl.length ? sl.reduce((a, p) => a + p.v, 0) / sl.length : null;
+  const ac = acwr(today()), wl = weekLoad(today());
+  const tips = weeklyTips();
   $('#view').innerHTML = `
-    <div class="card rise" style="--i:0"><div class="row between"><h2>${icon('estado')}</h2><button class="pill small round" id="copy">${icon('copiar')}</button></div>
-      <div class="tips">${weeklyTips().map(t => `<p>${esc(t)}</p>`).join('')}</div>
-      <button class="toggle" id="more">+ detalle</button><div id="rep-wrap" hidden>
-      <div class="report" id="rep">${esc(weeklyReport()).replace(/^(\/\/.*|[A-ZÑ]+ )/gm, '<span class="k">$1</span>').replace(/^(» .*)$/gm, '<span class="tip">$1</span>')}</div></div></div>
-    <div class="card rise" style="--i:1"><h2>${icon('peso')}</h2>${lineChart(peso, { ref: cat, unit: ' kg' })}</div>
-    <div class="card rise" style="--i:2"><h2>${icon('sueno')}</h2>${barChart(sueno, { ref: 8, color: 'var(--c2)', label: (p, i) => i === 13 ? 'hoy' : '' })}</div>
-    <div class="card rise" style="--i:3"><h2>${icon('entreno')}</h2>${barChart(weeks, { color: 'var(--c)', label: (p, i) => i === 7 ? 'esta' : '' })}</div>
-    <div class="card rise" style="--i:4"><h2>${icon('bateria')}</h2>
-      <div class="row"><b class="big-num" style="color:${ac.color};text-shadow:0 0 12px ${ac.color}">${ac.ratio ?? '—'}</b><div class="muted grow">${ac.txt}</div></div>
-      </div>`;
+    <div class="prings">
+      ${pRing('peso', kg ? kg.toFixed(1) : '--', wFrac, wCol, cat ? (kg > cat ? '+' + (kg - cat).toFixed(1) : 'OK') : 'kg')}
+      ${pRing('sueno', sAvg ? sAvg.toFixed(1) : '--', (sAvg || 0) / 8, !sAvg ? 'var(--muted)' : sAvg >= 7.5 ? 'var(--ok)' : sAvg >= 6.5 ? 'var(--c)' : 'var(--warn)', 'h/noche')}
+      ${pRing('entreno', wl, ac.ratio ? ac.ratio / 2 : Math.min(1, wl / 2500), ac.ratio ? ac.color : 'var(--c)', '7 días')}
+    </div>
+    <div class="card">${weekGrid()}</div>
+    <div class="card tipcard">${tips.map(t => `<p>${esc(t)}</p>`).join('')}
+      <div class="row between"><button class="toggle" id="more">+ detalle</button><button class="pill small round" id="copy">${icon('copiar')}</button></div>
+      <div id="rep-wrap" hidden><div class="report" id="rep">${esc(weeklyReport()).replace(/^(\/\/.*|[A-ZÑ]+ )/gm, '<span class="k">$1</span>').replace(/^(» .*)$/gm, '<span class="tip">$1</span>')}</div></div></div>
+    <div class="card"><div class="row between"><h2>${icon('peso')}</h2>
+      <div class="seg-tog">${[30, 90].map(n => `<button data-r="${n}" class="${progRange === n ? 'on' : ''}">${n}d</button>`).join('')}</div></div>
+      <div id="wchart">${weightChart(progRange, cat)}</div></div>
+    <div class="card"><h2>${icon('sueno')}</h2>${sleepBars()}</div>
+    <div class="card"><h2>${icon('entreno')}</h2>${loadBars()}${acwrGauge(ac)}</div>`;
+  document.querySelectorAll('.seg-tog button').forEach(b => b.onclick = () => {
+    progRange = Number(b.dataset.r); vib();
+    document.querySelectorAll('.seg-tog button').forEach(x => x.classList.toggle('on', x === b));
+    $('#wchart').innerHTML = weightChart(progRange, cat);
+  });
   $('#more').onclick = e => { const w = $('#rep-wrap'); w.hidden = !w.hidden; e.currentTarget.textContent = w.hidden ? '+ detalle' : '− detalle'; };
   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText($('#rep').textContent); toast('Copiado'); } catch { toast('No se pudo copiar'); } };
 }
