@@ -129,6 +129,7 @@ const vib = () => navigator.vibrate && navigator.vibrate(10);
 
 let tab = 'hoy';
 let viewDate = today();
+let showDay = false;
 
 function setTab(t) {
   tab = t;
@@ -151,7 +152,7 @@ function gauge(val, unit, frac, color, label, i) {
     <circle class="tick spin" cx="50" cy="50" r="46" fill="none" stroke-width="1" stroke-dasharray="1.5 5"/>
     <circle class="bgc" cx="50" cy="50" r="36" fill="none" stroke-width="5"/>
     <circle class="fg" cx="50" cy="50" r="36" fill="none" stroke-width="5" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}" transform="rotate(-90 50 50)"/>
-    <text class="v" x="50" y="54">${val}</text><text class="u" x="50" y="67">${unit}</text></svg><small>${label}</small></div>`;
+    <text class="v" x="50" y="56">${val}</text></svg><small>${label}</small></div>`;
 }
 
 function renderHoy() {
@@ -198,28 +199,29 @@ function renderHoy() {
       ${big('cabeza', has('cabeza') && !headSymptoms, has('cabeza') ? st('cabeza') : 'Tras sparring', headAlert || headSymptoms, i++)}
     </div>
     <div class="card water rise" style="--i:${i++}">
-      <div><h2 style="margin:0">Hidratación · <span style="color:var(--text)">${w}</span> vasos</h2>
+      <div><h2 style="margin:0">Agua</h2>
         <div class="cells">${Array.from({ length: 10 }, (_, j) => `<i class="${j < w ? 'on' : ''}"></i>`).join('')}</div></div>
-      <div class="row"><button class="pill small" id="w-sub">−</button><button class="pill primary" id="w-add">+1</button></div>
+      <div class="row"><button class="pill small" id="w-sub">−</button><button class="pill primary" id="w-add">+</button></div>
     </div>
-    <div class="card rise" style="--i:${i++}">
-      <div class="row between"><h2>Registro del día</h2>
-        <div class="row"><button class="pill small" id="d-prev">‹</button><button class="pill small" id="d-next" ${isToday ? 'disabled style="opacity:.3"' : ''}>›</button></div>
-      </div>
-      <div id="day-list">${items.length ? '' : '<div class="muted">Sin registros.</div>'}</div>
-    </div>`;
+    <div class="row between rise" style="--i:${i++}">
+      <button class="pill small" id="d-prev">‹ Día</button>
+      <button class="toggle" id="show-day">${showDay ? 'Ocultar registros' : 'Ver registros (' + items.length + ')'}</button>
+      <button class="pill small" id="d-next" ${isToday ? 'disabled style="opacity:.25"' : ''}>Día ›</button>
+    </div>
+    <div class="card" id="day-list" ${showDay ? '' : 'hidden'} style="margin-top:10px">${items.length ? '' : '<div class="muted">Sin registros.</div>'}</div>`;
   fillEntries($('#day-list'), items);
 
   document.querySelectorAll('.big').forEach(b => b.onclick = () => openForm(b.dataset.type));
   $('#w-add').onclick = () => { db.water[k] = w + 1; save(); vib(); render(); };
   $('#w-sub').onclick = () => { db.water[k] = Math.max(0, w - 1); save(); render(); };
+  $('#show-day').onclick = () => { showDay = !showDay; render(); };
   $('#d-prev').onclick = () => { viewDate = addDays(viewDate, -1); render(true); };
   $('#d-next').onclick = () => { if (!isToday) { viewDate = addDays(viewDate, 1); render(true); } };
   const gt = $('#go-today'); if (gt) gt.onclick = ev => { ev.preventDefault(); viewDate = today(); render(true); };
 }
 function big(t, done, st, alert, i) {
   return `<button class="big rise ${done ? 'done' : ''} ${alert ? 'alert' : ''}" style="--i:${i}" data-type="${t}"><i class="dot"></i>
-    <span class="em">${TYPES[t].em}</span><span><div class="lb">${TYPES[t].lb}</div><div class="st">${esc(st)}</div></span></button>`;
+    <span class="em">${TYPES[t].em}</span><span class="lb">${TYPES[t].lb}</span></button>`;
 }
 
 function fillEntries(el, items) {
@@ -478,7 +480,7 @@ function series(type, fn, n) {
 function lineChart(pts, { ref, unit = '' } = {}) {
   const vals = pts.filter(p => p.v != null).map(p => p.v);
   if (vals.length < 2) return '<div class="muted">Apunta al menos 2 días para ver la gráfica.</div>';
-  const W = 340, H = 150, P = 28;
+  const W = 340, H = 150, P = 6;
   let lo = Math.min(...vals, ref ?? Infinity), hi = Math.max(...vals, ref ?? -Infinity);
   if (hi - lo < 1) { hi += .5; lo -= .5; }
   const x = i => P + i * (W - P - 6) / (pts.length - 1), y = v => H - 18 - (v - lo) / (hi - lo) * (H - 30);
@@ -486,10 +488,10 @@ function lineChart(pts, { ref, unit = '' } = {}) {
   pts.forEach((p, i) => { if (p.v == null) return; const c = x(i).toFixed(1) + ' ' + y(p.v).toFixed(1);
     path += (path ? 'L' : 'M') + c; if (firstX == null) firstX = x(i); last = [x(i), y(p.v)]; });
   area = path + `L${last[0]} ${H - 18}L${firstX} ${H - 18}Z`;
-  const grid = [0, .25, .5, .75, 1].map(f => { const yy = H - 18 - f * (H - 30); return `<line class="grid-l" x1="${P}" x2="${W - 6}" y1="${yy}" y2="${yy}"/>`; }).join('');
+  const grid = [0].map(f => { const yy = H - 18 - f * (H - 30); return `<line class="grid-l" x1="${P}" x2="${W - 6}" y1="${yy}" y2="${yy}"/>`; }).join('');
   const refL = ref ? `<line x1="${P}" x2="${W - 6}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--ok)" stroke-dasharray="4 4"/><text x="${W - 8}" y="${y(ref) - 4}" text-anchor="end" style="fill:var(--ok)">${ref}${unit}</text>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00d4ff" stop-opacity=".35"/><stop offset="1" stop-color="#00d4ff" stop-opacity="0"/></linearGradient></defs>
-    ${grid}<text x="0" y="${y(hi) + 3}">${hi.toFixed(1)}</text><text x="0" y="${y(lo) + 3}">${lo.toFixed(1)}</text>
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00d4ff" stop-opacity=".15"/><stop offset="1" stop-color="#00d4ff" stop-opacity="0"/></linearGradient></defs>
+    ${grid}
     ${refL}<path d="${area}" fill="url(#ag)" style="animation:fade 1.6s both"/><path class="ln" d="${path}" fill="none" stroke-width="2"/>
     <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="#000" stroke="var(--c)" stroke-width="2" style="filter:drop-shadow(0 0 4px var(--c))"/>
     <text x="${P}" y="${H - 2}">${fmtShort(pts[0].k)}</text><text x="${W - 6}" y="${H - 2}" text-anchor="end">hoy</text></svg>`;
@@ -498,8 +500,8 @@ function barChart(pts, { ref, color = 'var(--c)', label = p => '' } = {}) {
   const vals = pts.map(p => p.v || 0);
   if (!vals.some(Boolean)) return '<div class="muted">Sin datos todavía.</div>';
   const W = 340, H = 150, hi = Math.max(...vals, ref || 0) || 1, bw = (W - 10) / pts.length;
-  const grid = [.25, .5, .75, 1].map(f => { const yy = H - 18 - f * (H - 34); return `<line class="grid-l" x1="5" x2="${W - 5}" y1="${yy}" y2="${yy}"/>`; }).join('');
-  const bars = pts.map((p, i) => { const h = (p.v || 0) / hi * (H - 34); return `<rect class="bar" style="animation-delay:${i * 40}ms" x="${5 + i * bw + 2}" y="${H - 18 - h}" width="${bw - 4}" height="${h}" fill="${color}" fill-opacity=".28" stroke="${color}" stroke-width="1"/>` +
+  const grid = [0].map(f => { const yy = H - 18 - f * (H - 34); return `<line class="grid-l" x1="5" x2="${W - 5}" y1="${yy}" y2="${yy}"/>`; }).join('');
+  const bars = pts.map((p, i) => { const h = (p.v || 0) / hi * (H - 34); return `<rect class="bar" style="animation-delay:${i * 40}ms" x="${5 + i * bw + 2}" y="${H - 18 - h}" width="${bw - 4}" height="${h}" fill="${color}" fill-opacity=".08" stroke="${color}" stroke-width="1"/>` +
     (h ? `<rect class="bar" style="animation-delay:${i * 40}ms" x="${5 + i * bw + 2}" y="${H - 18 - h}" width="${bw - 4}" height="2" fill="${color}"/>` : '') +
     (label(p, i) ? `<text x="${5 + i * bw + bw / 2}" y="${H - 4}" text-anchor="middle">${label(p, i)}</text>` : ''); }).join('');
   const r = ref ? `<line x1="5" x2="${W - 5}" y1="${H - 18 - ref / hi * (H - 34)}" y2="${H - 18 - ref / hi * (H - 34)}" stroke="var(--ok)" stroke-dasharray="4 4"/>` : '';
@@ -548,8 +550,11 @@ function weeklyReport() {
     if (dd > 0 && diff > 0) tips.push(`Te quedan ${diff.toFixed(1)} kg en ${dd} días (${(diff / dd * 7).toFixed(2)} kg/semana). Más de ~1% del peso por semana ya es agresivo.`);
   }
   if (!tips.length) tips.push('Semana estable. Sigue así y no dejes de apuntar.');
+  weeklyReport.tips = tips;
   return L.join('\n') + '\n\n» ' + tips.join('\n» ');
 }
+
+function weeklyTips() { weeklyReport(); return weeklyReport.tips; }
 
 function renderProg() {
   $('#title').textContent = 'Progreso';
@@ -560,17 +565,20 @@ function renderProg() {
   const weeks = Array.from({ length: 8 }, (_, i) => { const end = addDays(today(), -7 * (7 - i)); return { k: end, v: weekLoad(end) }; });
   const ac = acwr(today());
   $('#view').innerHTML = `
-    <div class="card rise" style="--i:0"><div class="row between"><h2>Informe semanal</h2><button class="pill small" id="copy">Copiar</button></div>
-      <div class="report" id="rep">${esc(weeklyReport()).replace(/^(\/\/.*|[A-ZÑ]+ )/gm, '<span class="k">$1</span>').replace(/^(» .*)$/gm, '<span class="tip">$1</span>')}</div></div>
-    <div class="card rise" style="--i:1"><h2>Peso · 60 días</h2>${lineChart(peso, { ref: cat, unit: ' kg' })}
-      ${cat ? '<div class="legend">Línea verde: tu categoría</div>' : '<div class="legend">Pon tu categoría en Ajustes para ver la línea objetivo.</div>'}</div>
-    <div class="card rise" style="--i:2"><h2>Sueño · 14 días</h2>${barChart(sueno, { ref: 8, color: 'var(--c2)', label: (p, i) => i % 2 ? '' : parseD(p.k).getDate() })}
-      <div class="legend">Línea verde: 8 h</div></div>
+    <div class="card rise" style="--i:0"><div class="row between"><h2>Esta semana</h2><button class="pill small" id="copy">Copiar</button></div>
+      <div class="tips">${weeklyTips().map(t => `<p>${esc(t)}</p>`).join('')}</div>
+      <button class="toggle" id="more">Ver detalle</button><div id="rep-wrap" hidden>
+      <div class="report" id="rep">${esc(weeklyReport()).replace(/^(\/\/.*|[A-ZÑ]+ )/gm, '<span class="k">$1</span>').replace(/^(» .*)$/gm, '<span class="tip">$1</span>')}</div></div></div>
+    <div class="card rise" style="--i:1"><h2>Peso</h2>${lineChart(peso, { ref: cat, unit: ' kg' })}
+      ${cat ? '<div class="legend">Línea verde: tu categoría · 60 días</div>' : '<div class="legend">Pon tu categoría en Ajustes para ver la línea objetivo.</div>'}</div>
+    <div class="card rise" style="--i:2"><h2>Sueño</h2>${barChart(sueno, { ref: 8, color: 'var(--c2)', label: (p, i) => i === 13 ? 'hoy' : '' })}
+      <div class="legend">Línea verde: 8 h · 14 días</div></div>
     <div class="card rise" style="--i:3"><h2>Carga semanal</h2>${barChart(weeks, { color: 'var(--c)', label: (p, i) => i === 7 ? 'esta' : '' })}
-      <div class="legend">Carga = RPE × minutos, sumada por semana (8 semanas).</div></div>
-    <div class="card rise" style="--i:4"><h2>Fatiga · aguda : crónica</h2>
+      <div class="legend">Últimas 8 semanas</div></div>
+    <div class="card rise" style="--i:4"><h2>Fatiga</h2>
       <div class="row"><b class="big-num" style="color:${ac.color};text-shadow:0 0 12px ${ac.color}">${ac.ratio ?? '—'}</b><div class="muted grow">${ac.txt}</div></div>
-      <div class="legend">Última semana frente a la media del último mes. Entre 0,8 y 1,3 es la zona segura.</div></div>`;
+      </div>`;
+  $('#more').onclick = e => { const w = $('#rep-wrap'); w.hidden = !w.hidden; e.target.textContent = w.hidden ? 'Ver detalle' : 'Ocultar detalle'; };
   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText($('#rep').textContent); toast('Copiado'); } catch { toast('No se pudo copiar'); } };
 }
 
