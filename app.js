@@ -10,26 +10,27 @@ function load() {
   try { return Object.assign(structuredClone(DEF), JSON.parse(localStorage.getItem(KEY)) || {}); }
   catch { return structuredClone(DEF); }
 }
-function save() { localStorage.setItem(KEY, JSON.stringify(db)); }
+function save() { try { localStorage.setItem(KEY, JSON.stringify(db)); } catch {} }
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // Fotos en IndexedDB (localStorage se queda corto)
 const idb = new Promise((res, rej) => {
-  const r = indexedDB.open('salud-fotos', 1);
+  let r; try { r = indexedDB.open('salud-fotos', 1); } catch (e) { return rej(e); }
   r.onupgradeneeded = () => r.result.createObjectStore('fotos');
   r.onsuccess = () => res(r.result);
   r.onerror = () => rej(r.error);
 });
+const memFotos = new Map();
 async function photoPut(id, blob) {
-  const d = await idb;
+  const d = await idb.catch(() => null); if (!d) { memFotos.set(id, blob); return; }
   return new Promise((res, rej) => { const t = d.transaction('fotos', 'readwrite'); t.objectStore('fotos').put(blob, id); t.oncomplete = res; t.onerror = rej; });
 }
 async function photoGet(id) {
-  const d = await idb;
+  const d = await idb.catch(() => null); if (!d) return memFotos.get(id) || null;
   return new Promise(res => { const q = d.transaction('fotos').objectStore('fotos').get(id); q.onsuccess = () => res(q.result); q.onerror = () => res(null); });
 }
 async function photoDel(id) {
-  const d = await idb;
+  const d = await idb.catch(() => null); if (!d) { memFotos.delete(id); return; }
   d.transaction('fotos', 'readwrite').objectStore('fotos').delete(id);
 }
 // Reduce la foto a 1024px JPEG para que ocupe poco
@@ -619,7 +620,7 @@ function renderAjustes() {
   $('#wipe').onclick = () => {
     if (!confirm('¿Seguro? Se borra todo lo apuntado en este móvil.')) return;
     if (!confirm('Última confirmación: ¿borrar todo?')) return;
-    db = structuredClone(DEF); save(); idb.then(d => d.transaction('fotos', 'readwrite').objectStore('fotos').clear()); toast('Datos borrados'); render();
+    db = structuredClone(DEF); save(); idb.then(d => d.transaction('fotos', 'readwrite').objectStore('fotos').clear()).catch(() => {}); toast('Datos borrados'); render();
   };
 }
 
@@ -652,8 +653,8 @@ let lastDay = today();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible' && today() !== lastDay) { if (viewDate === lastDay) viewDate = today(); lastDay = today(); if (!form) render(true); }
 });
-if (navigator.storage?.persist) navigator.storage.persist();
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+try { navigator.storage?.persist?.().catch(() => {}); } catch {}
+try { if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch {}
 render(true);
 const clock = () => { const c = $('#clock'); if (c) c.textContent = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
 clock(); setInterval(clock, 15000);
