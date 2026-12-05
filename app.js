@@ -67,6 +67,10 @@ const SINTOMAS = ['Dolor de cabeza', 'Mareo', 'Niebla mental', 'Náuseas', 'Visi
 const ALARMAS = ['Vómitos', 'Confusión / desorientación', 'Visión doble', 'Perdí el conocimiento', 'Dolor que va a más', 'Debilidad u hormigueo'];
 
 const IC = {
+  papelera: '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  cerrar: '<path d="M6 6l12 12M18 6L6 18"/>',
+  sol: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   bateria: '<rect x="3" y="7" width="16" height="10" rx="3"/><path d="M21 10.5v3"/><path d="M10.5 9l-2 3h4l-2 3"/>',
   mas: '<path d="M12 5v14M5 12h14"/>',
   copiar: '<rect x="8" y="8" width="12" height="12" rx="3"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/>',
@@ -137,7 +141,9 @@ let viewDate = today();
 let showDay = false;
 
 function setTab(t) {
+  if (t === tab) return;
   tab = t;
+  const v = $('#view'); v.classList.remove('fadein'); void v.offsetWidth; v.classList.add('fadein');
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
   render(true);
   window.scrollTo(0, 0);
@@ -196,18 +202,19 @@ function renderHoy() {
   const w = db.water[k] || 0;
   $('#view').innerHTML = `
     <div class="reactor ${reactorOpen ? 'open' : ''}" id="reactor">
-      <svg viewBox="0 0 300 300" class="rings">
-        <circle class="r-tick spin-cw" cx="150" cy="150" r="146" stroke-dasharray="1 4.1"/>
-        <g id="rot-g" transform="rotate(${rot} 150 150)">${segs}${links}</g>
+      <svg viewBox="0 0 300 300" class="rings layer spin-cw"><circle class="r-tick" cx="150" cy="150" r="146" stroke-dasharray="1 4.1"/></svg>
+      <svg viewBox="0 0 300 300" class="rings layer spin-ccw"><circle class="r-dash" cx="150" cy="150" r="118" stroke-dasharray="22 6 4 6"/></svg>
+      <svg viewBox="0 0 300 300" class="rings layer spin-cw2"><circle class="r-seg" cx="150" cy="150" r="58" stroke-dasharray="40 8"/></svg>
+      <svg viewBox="0 0 300 300" class="rings layer spin-ccw2"><circle class="r-dash" cx="150" cy="150" r="40" stroke-dasharray="2 3"/></svg>
+      <div class="glow"></div>
+      <svg viewBox="0 0 300 300" class="rings layer" id="rot-svg" style="transform:rotate(${rot}deg)">${segs}${links}</svg>
+      <svg viewBox="0 0 300 300" class="rings layer">
         <circle class="r-thin" cx="150" cy="150" r="126"/>
-        <circle class="r-dash spin-ccw" cx="150" cy="150" r="118" stroke-dasharray="22 6 4 6"/>
         <circle class="r-thin" cx="150" cy="150" r="66"/>
-        <circle class="r-seg spin-cw2" cx="150" cy="150" r="58" stroke-dasharray="40 8"/>
         <circle class="r-core" cx="150" cy="150" r="46"/>
-        <circle class="r-dash spin-ccw" cx="150" cy="150" r="40" stroke-dasharray="2 3"/>
         ${pips}
-        <g class="plus"><path d="M150 138v24M138 150h24"/></g>
       </svg>
+      <svg viewBox="0 0 300 300" class="rings layer plus"><path d="M150 138v24M138 150h24"/></svg>
       <button class="core-hit" id="core" aria-label="Registrar"></button>
       ${ORDER.map((t, i) => `<button class="node ${state(t)}" data-type="${t}" data-i="${i}" aria-label="${TYPES[t].lb}" style="--d:${i * 35}ms">${TYPES[t].em}</button>`).join('')}
     </div>
@@ -226,9 +233,11 @@ function renderHoy() {
   placeNodes();
   wireReactor();
 
-  $('#w-add').onclick = () => { db.water[k] = w + 1; save(); vib(); render(); };
-  $('#w-sub').onclick = () => { db.water[k] = Math.max(0, w - 1); save(); render(); };
-  $('#show-day').onclick = () => { showDay = !showDay; render(); };
+  const setW = v => { db.water[k] = Math.max(0, v); save(); vib();
+    document.querySelectorAll('.cells i').forEach((c, j) => c.classList.toggle('on', j < db.water[k])); };
+  $('#w-add').onclick = () => setW((db.water[k] || 0) + 1);
+  $('#w-sub').onclick = () => setW((db.water[k] || 0) - 1);
+  $('#show-day').onclick = () => { showDay = !showDay; $('#day-list').hidden = !showDay; };
   $('#d-prev').onclick = () => { viewDate = addDays(viewDate, -1); render(); };
   $('#d-next').onclick = () => { if (!isToday) { viewDate = addDays(viewDate, 1); render(); } };
   const gt = $('#go-today'); if (gt) gt.onclick = ev => { ev.preventDefault(); viewDate = today(); render(); };
@@ -237,31 +246,32 @@ function renderHoy() {
 // Coloca los iconos alrededor del núcleo (36% del tamaño = radio 108 de 300)
 function placeNodes() {
   const r = $('#reactor'); if (!r) return;
+  const R = r.clientWidth * 0.36;
   r.querySelectorAll('.node').forEach(n => {
     const a = (-90 + n.dataset.i * 60 + rot) * Math.PI / 180;
-    n.style.left = reactorOpen ? `${50 + 36 * Math.cos(a)}%` : '50%';
-    n.style.top = reactorOpen ? `${50 + 36 * Math.sin(a)}%` : '50%';
+    n.style.setProperty('--tx', (reactorOpen ? R * Math.cos(a) : 0).toFixed(1) + 'px');
+    n.style.setProperty('--ty', (reactorOpen ? R * Math.sin(a) : 0).toFixed(1) + 'px');
   });
-  const g = $('#rot-g'); if (g) g.setAttribute('transform', `rotate(${rot} 150 150)`);
+  const g = $('#rot-svg'); if (g) g.style.transform = `rotate(${rot}deg)`;
 }
 
 // Toca el núcleo para desplegar; arrastra en círculo para girar; toca un icono para registrar
 function wireReactor() {
   const r = $('#reactor');
-  let down = null;
+  let down = null, raf = 0;
   const angle = e => { const b = r.getBoundingClientRect(); return Math.atan2(e.clientY - (b.top + b.height / 2), e.clientX - (b.left + b.width / 2)) * 180 / Math.PI; };
   r.onpointerdown = e => { down = { x: e.clientX, y: e.clientY, a: angle(e), rot, target: e.target, moved: false }; };
   r.onpointermove = e => {
     if (!down || !reactorOpen) return;
     if (!down.moved && Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8) { down.moved = true; r.classList.add('dragging'); try { r.setPointerCapture(e.pointerId); } catch {} }
-    if (down.moved) { let d = angle(e) - down.a; rot = down.rot + d; placeNodes(); }
+    if (down.moved) { rot = down.rot + angle(e) - down.a; if (!raf) raf = requestAnimationFrame(() => { raf = 0; placeNodes(); }); }
   };
   const up = () => {
     if (!down) return;
     const d = down; down = null; r.classList.remove('dragging');
     if (d.moved) return;
     const node = d.target.closest && d.target.closest('.node');
-    if (node && reactorOpen) { vib(); openForm(node.dataset.type); return; }
+    if (node && reactorOpen) { vib(); openForm(node.dataset.type, null, node); return; }
     if (d.target.closest && d.target.closest('#core')) { reactorOpen = !reactorOpen; vib(); r.classList.toggle('open', reactorOpen); placeNodes(); }
   };
   r.onpointerup = up; r.onpointercancel = () => { down = null; r.classList.remove('dragging'); };
@@ -278,29 +288,44 @@ function fillEntries(el, items) {
       photoGet(e.photo).then(b => { if (b) img.src = URL.createObjectURL(b); });
       div.appendChild(img);
     }
-    div.onclick = () => openForm(e.type, e);
+    div.onclick = () => openForm(e.type, e, div);
     el.appendChild(div);
   });
 }
 
-// ---------- Formularios (hoja inferior) ----------
-let form = null; // {type, data, photoBlob, photoId, editing}
+// ---------- Formularios (panel a pantalla completa) ----------
+let form = null; // {type, data, photoBlob, photoId, editing, origin}
 
-function openForm(type, entry) {
+function openForm(type, entry, originEl) {
   const data = entry ? structuredClone(entry.data) : defaults(type);
-  form = { type, data, editing: entry, photoId: entry?.photo || null, photoBlob: null, removePhoto: false };
-  $('#sheet').classList.remove('static');
+  let ox = innerWidth / 2, oy = innerHeight - 40;
+  if (originEl) { const b = originEl.getBoundingClientRect(); ox = b.left + b.width / 2; oy = b.top + b.height / 2; }
+  form = { type, data, editing: entry, photoId: entry?.photo || null, photoBlob: null, removePhoto: false, origin: [ox, oy], originEl };
+  const sh = $('#sheet');
   drawForm();
-  $('#sheet-bg').hidden = false; $('#sheet').hidden = false;
-  $('#sheet').scrollTop = 0;
+  sh.style.setProperty('--ox', ox + 'px'); sh.style.setProperty('--oy', oy + 'px');
+  sh.classList.remove('closing'); sh.hidden = false; sh.scrollTop = 0;
+  sh.classList.remove('opened'); void sh.offsetWidth; sh.classList.add('opened');
 }
-function closeForm() { $('#sheet-bg').hidden = true; $('#sheet').hidden = true; form = null; }
-$('#sheet-bg').onclick = closeForm;
+function closeForm(saved) {
+  const sh = $('#sheet'), f = form; form = null;
+  sh.classList.remove('opened'); sh.classList.add('closing');
+  setTimeout(() => { sh.hidden = true; sh.classList.remove('closing'); }, 300);
+  if (saved && f) ping(f.type);
+}
+// Onda de confirmación en el icono que se acaba de registrar
+function ping(type) {
+  setTimeout(() => {
+    const n = document.querySelector(`.node[data-type="${type}"]`);
+    if (n) { n.classList.remove('ping'); void n.offsetWidth; n.classList.add('ping'); }
+    const r = $('#reactor'); if (r) { r.classList.remove('flash'); void r.offsetWidth; r.classList.add('flash'); }
+  }, 120);
+}
 
 function defaults(type) {
   const prev = t => ofType(t).sort((a, b) => b.ts - a.ts)[0]?.data;
   switch (type) {
-    case 'sueno': { const p = prev('sueno'); return { acostarse: p?.acostarse || '23:30', levantarse: p?.levantarse || '07:30', calidad: 0 }; }
+    case 'sueno': { const p = prev('sueno'); return { acostarse: p?.acostarse || '23:30', levantarse: p?.levantarse || '07:30', calidad: 0, notas: '' }; }
     case 'entreno': return { tipos: [], minutos: 60, asaltos: '', minAsalto: 3, descanso: 1, rpe: 0, intensidad: '', golpesCabeza: '', companero: '', notas: '' };
     case 'comida': { const h = new Date().getHours(); return { momento: h < 11 ? 'Desayuno' : h < 16 ? 'Comida' : h < 19 ? 'Merienda' : 'Cena', desc: '', proteina: '', calidad: 0 }; }
     case 'peso': { const p = prev('peso'); return { kg: p?.kg || 70, ayunas: new Date().getHours() < 12 }; }
@@ -309,154 +334,206 @@ function defaults(type) {
   }
 }
 
-const chips = (key, opts, multi) => `<div class="chips" data-key="${key}" data-multi="${multi ? 1 : 0}">${opts.map(o =>
+// --- piezas ---
+const chips = (key, opts, multi, cls = '') => `<div class="chips ${cls}" data-key="${key}" data-multi="${multi ? 1 : 0}">${opts.map(o =>
   `<button type="button" class="chip ${(multi ? (form.data[key] || []).includes(o) : form.data[key] === o) ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
-const scale = (key, n = 5, labels) => `<div class="chips scale" data-key="${key}" data-num="1">${Array.from({ length: n }, (_, i) => i + 1).map(v =>
-  `<button type="button" class="chip ${form.data[key] === v ? 'on' : ''}" data-v="${v}">${labels ? labels[v - 1] : v}</button>`).join('')}</div>`;
+// nivel con puntos: se iluminan del 1 al valor elegido
+const dots = (key, n = 5, colors) => `<div class="dots" data-key="${key}" data-n="${n}">${Array.from({ length: n }, (_, i) =>
+  `<button type="button" class="dotb ${form.data[key] > i ? 'on' : ''}" data-v="${i + 1}" ${colors ? `style="--dc:${colors[i]}"` : ''}><i></i></button>`).join('')}</div>`;
 const cap = (a, b) => `<div class="scale-cap"><span>${a}</span><span>${b}</span></div>`;
-const field = (label, inner) => `<div class="field"><label>${label}</label>${inner}</div>`;
-const photoField = (hint) => field('Foto (opcional)', `
-  <label class="photo-btn">${icon('camara')} <span>${hint}</span><input type="file" accept="image/*" capture="environment" id="ph" hidden></label>
-  <div id="ph-prev"></div>`);
+const sec = (ic, label, inner) => `<div class="sec"><div class="sec-h">${ic ? icon(ic) : ''}<span>${label}</span></div>${inner}</div>`;
+const photoBtn = () => `<label class="photo-round" id="ph-wrap">${icon('camara')}<input type="file" accept="image/*" capture="environment" id="ph" hidden><img id="ph-img" hidden></label>
+  <button type="button" class="link-btn" id="ph-x" hidden>quitar foto</button>`;
+const ministep = (key, step, unit) => `<div class="minist"><button type="button" data-step="${key}" data-d="${-step}">−</button>
+  <div><b data-out="${key}">${form.data[key] === '' ? '—' : form.data[key]}</b><small>${unit}</small></div><button type="button" data-step="${key}" data-d="${step}">+</button></div>`;
+const more = (id, inner) => `<button type="button" class="link-btn more" data-more="${id}">+ notas</button><div class="more-box" id="${id}" hidden>${inner}</div>`;
+
+// Dial de esfuerzo: 10 segmentos en arco de 240°
+function rpeDial() {
+  const d = form.data, seg = [];
+  const col = i => i < 4 ? '#00d4ff' : i < 7 ? '#00ffa3' : i < 9 ? '#ffb020' : '#ff3b5c';
+  for (let i = 0; i < 10; i++) {
+    const a0 = 150 + i * 24 + 2, a1 = a0 + 20;
+    const p = (a, r) => [100 + r * Math.cos(a * Math.PI / 180), 100 + r * Math.sin(a * Math.PI / 180)];
+    const [x0, y0] = p(a0, 82), [x1, y1] = p(a1, 82), [x2, y2] = p(a1, 62), [x3, y3] = p(a0, 62);
+    seg.push(`<path class="rseg ${d.rpe > i ? 'on' : ''}" data-v="${i + 1}" style="--sc:${col(i)}" d="M${x0} ${y0}A82 82 0 0 1 ${x1} ${y1}L${x2} ${y2}A62 62 0 0 0 ${x3} ${y3}Z"/>`);
+  }
+  return `<div class="dial" id="rpe-dial"><svg viewBox="0 0 200 170">${seg.join('')}
+    <text x="100" y="104" class="dial-v" id="rpe-v">${d.rpe || '–'}</text><text x="100" y="124" class="dial-u">RPE</text>
+    <text x="100" y="160" class="dial-u" id="calc-load">${carga(d) ? 'carga ' + carga(d) : ''}</text></svg></div>`;
+}
+// Reloj de 24 h con el arco de sueño
+function sleepClock() {
+  return `<div class="dial"><svg viewBox="0 0 200 200" id="sleep-clock">
+    <circle cx="100" cy="100" r="80" class="ck-bg"/>
+    ${Array.from({ length: 24 }, (_, h) => { const a = (h * 15 - 90) * Math.PI / 180, r1 = h % 6 ? 86 : 84, r2 = 92;
+      return `<line class="ck-t ${h % 6 ? '' : 'big'}" x1="${100 + r1 * Math.cos(a)}" y1="${100 + r1 * Math.sin(a)}" x2="${100 + r2 * Math.cos(a)}" y2="${100 + r2 * Math.sin(a)}"/>`; }).join('')}
+    <path id="sleep-arc" class="ck-arc"/>
+    <text x="100" y="104" class="dial-v" id="calc-sleep"></text><text x="100" y="124" class="dial-u">HORAS</text></svg></div>`;
+}
+function drawSleepArc() {
+  const d = form.data, p = $('#sleep-arc'); if (!p) return;
+  const toA = t => { const [h, m] = t.split(':').map(Number); return (h + m / 60) * 15 - 90; };
+  const a0 = toA(d.acostarse), hrs = sleepHours(d), a1 = a0 + hrs * 15;
+  const pt = a => `${100 + 80 * Math.cos(a * Math.PI / 180)} ${100 + 80 * Math.sin(a * Math.PI / 180)}`;
+  p.setAttribute('d', hrs ? `M${pt(a0)}A80 80 0 ${hrs > 12 ? 1 : 0} 1 ${pt(a1)}` : '');
+  $('#calc-sleep').textContent = hrs || '–';
+}
+// Dial de peso: arrastra en horizontal o usa − / +
+function weightDial() {
+  return `<div class="wdial" id="wdial"><svg viewBox="0 0 200 200">
+      <circle cx="100" cy="100" r="92" class="w-ring"/><circle cx="100" cy="100" r="64" class="w-ring"/>
+      <g id="w-ticks">${Array.from({ length: 60 }, (_, i) => { const a = i * 6 * Math.PI / 180, r1 = i % 5 ? 78 : 70;
+        return `<line class="ck-t ${i % 5 ? '' : 'big'}" x1="${(100 + r1 * Math.cos(a)).toFixed(1)}" y1="${(100 + r1 * Math.sin(a)).toFixed(1)}" x2="${(100 + 86 * Math.cos(a)).toFixed(1)}" y2="${(100 + 86 * Math.sin(a)).toFixed(1)}"/>`; }).join('')}</g>
+      <path d="M100 6l5 9h-10z" class="w-mark"/>
+      <text x="100" y="108" class="dial-v big" id="w-v"></text><text x="100" y="132" class="dial-u" id="calc-cat"></text></svg>
+    <button type="button" class="wbtn l" data-step="kg" data-d="-0.1">−</button><button type="button" class="wbtn r" data-step="kg" data-d="0.1">+</button></div>`;
+}
 
 function drawForm() {
   const { type, data: d } = form;
   let body = '';
   switch (type) {
     case 'sueno':
-      body = `<div class="row">${field('Me acosté', `<input type="time" data-in="acostarse" value="${d.acostarse}">`)}${field('Me levanté', `<input type="time" data-in="levantarse" value="${d.levantarse}">`)}</div>
-        <div class="calc">Total: <b id="calc-sleep">${sleepHours(d)} h</b></div><br>
-        ${field('¿Qué tal dormiste?', scale('calidad', 5) + cap('Fatal', 'Perfecto'))}
-        ${field('Notas', `<input type="text" data-in="notas" value="${esc(d.notas)}" placeholder="Me desperté varias veces…">`)}`;
+      body = sleepClock() +
+        `<div class="times"><label>${icon('sueno')}<input type="time" data-in="acostarse" value="${d.acostarse}"></label>
+          <label>${icon('sol')}<input type="time" data-in="levantarse" value="${d.levantarse}"></label></div>` +
+        sec('', 'Calidad', dots('calidad', 5) + cap('fatal', 'perfecto')) +
+        more('m-notas', `<input type="text" data-in="notas" value="${esc(d.notas)}" placeholder="Notas">`);
       break;
     case 'entreno': {
       const sp = (d.tipos || []).includes('Sparring');
-      body = field('Qué has hecho', chips('tipos', SESIONES, true)) +
-        field('Duración total (min)', stepper('minutos', 5)) +
-        `<div class="row">${field('Asaltos', `<input type="number" inputmode="numeric" data-in="asaltos" value="${d.asaltos}" placeholder="—">`)}
-          ${field('Min/asalto', `<input type="number" inputmode="decimal" data-in="minAsalto" value="${d.minAsalto}">`)}
-          ${field('Descanso', `<input type="number" inputmode="decimal" data-in="descanso" value="${d.descanso}">`)}</div>` +
-        field('Esfuerzo (RPE)', scale('rpe', 10) + cap('Paseo', 'A muerte')) +
-        `<div class="calc">Carga de la sesión: <b id="calc-load">${carga(d)}</b> (RPE × minutos)</div><br>` +
-        (sp ? `<div class="card" style="background:var(--card2)">
-          ${field('Sparring: intensidad', chips('intensidad', ['Suave', 'Media', 'Dura']))}
-          ${field('Golpes recibidos en la cabeza', chips('golpesCabeza', ['Pocos', 'Algunos', 'Muchos']))}
-          ${field('Compañero', `<input type="text" data-in="companero" value="${esc(d.companero)}" placeholder="Nombre / peso">`)}</div>` : '') +
-        field('Notas técnicas', `<textarea data-in="notas" placeholder="Qué salió bien, qué corregir…">${esc(d.notas)}</textarea>`) +
-        photoField('Foto de la pizarra / app del gym');
+      body = chips('tipos', SESIONES, true, 'center') + rpeDial() +
+        `<div class="ministrip">${ministep("minutos", 5, "min")}${ministep("asaltos", 1, "asaltos")}</div>` +
+        `<div class="sp-box ${sp ? '' : 'off'}" id="sp-box">
+          ${sec('cabeza', 'Sparring', `<div class="sp-row"><span>intensidad</span>${dots('intLvl', 3, ['#00d4ff', '#ffb020', '#ff3b5c'])}</div>
+            <div class="sp-row"><span>golpes cabeza</span>${dots('golpesLvl', 3, ['#00d4ff', '#ffb020', '#ff3b5c'])}</div>`)}
+        </div>` +
+        `<div class="row center">${photoBtn()}</div>` +
+        more('m-notas', `<textarea data-in="notas" placeholder="Notas técnicas">${esc(d.notas)}</textarea>
+          <input type="text" data-in="companero" value="${esc(d.companero)}" placeholder="Compañero de sparring" style="margin-top:8px">`);
       break;
     }
     case 'comida':
-      body = photoField('Hacer foto al plato') +
-        field('Momento', chips('momento', MOMENTOS)) +
-        field('Qué era (opcional)', `<input type="text" data-in="desc" value="${esc(d.desc)}" placeholder="Pollo con arroz…">`) +
-        field('¿Llevaba proteína?', chips('proteina', ['Sí', 'Poca', 'No'])) +
-        field('¿Cómo de limpia?', scale('calidad', 3, ['Limpia', 'Normal', 'Mala']));
+      body = `<div class="row center">${photoBtn()}</div>` +
+        chips('momento', MOMENTOS, false, 'center') +
+        sec('', 'Proteína', chips('proteina', ['Sí', 'Poca', 'No'], false, 'center')) +
+        sec('', 'Calidad', dots('calidad', 3, ['#00ffa3', '#ffb020', '#ff3b5c']) + cap('limpia', 'mala')) +
+        more('m-notas', `<input type="text" data-in="desc" value="${esc(d.desc)}" placeholder="Qué era">`);
       break;
     case 'peso':
-      body = field('Peso (kg)', stepper('kg', 0.1, true)) +
-        field('', `<div class="chips"><button type="button" class="chip ${d.ayunas ? 'on' : ''}" id="ayunas">En ayunas</button></div>`) +
-        (db.settings.categoria ? `<div class="calc" id="calc-cat"></div><br>` : '') +
-        photoField('Foto a la báscula');
+      body = weightDial() +
+        `<div class="chips center"><button type="button" class="chip ${d.ayunas ? 'on' : ''}" id="ayunas">en ayunas</button></div>` +
+        `<div class="row center">${photoBtn()}</div>`;
       break;
     case 'estado':
-      body = field('Ánimo', scale('animo', 5) + cap('Hundido', 'A tope')) +
-        field('Energía', scale('energia', 5) + cap('Vacío', 'Lleno')) +
-        field('Estrés', scale('estres', 5) + cap('Nada', 'Máximo')) +
-        field('Agujetas', scale('agujetas', 5) + cap('Ninguna', 'Muchas')) +
-        field('Manos / nudillos', chips('manos', ['Bien', 'Molestia', 'Dolor'])) +
-        field('Molestias (zona)', `<input type="text" data-in="molestias" value="${esc(d.molestias)}" placeholder="Hombro dcho., costillas…">`);
+      body = sec('estado', 'Ánimo', dots('animo', 5)) + sec('bateria', 'Energía', dots('energia', 5)) +
+        sec('', 'Estrés', dots('estres', 5)) + sec('', 'Agujetas', dots('agujetas', 5)) +
+        sec('', 'Manos', chips('manos', ['Bien', 'Molestia', 'Dolor'], false, 'center')) +
+        more('m-notas', `<input type="text" data-in="molestias" value="${esc(d.molestias)}" placeholder="Molestias (zona)">`);
       break;
     case 'cabeza':
-      body = `<div class="muted" style="margin-bottom:12px">Marca lo que notes ahora o desde el último sparring. Si no notas nada, guarda sin marcar.</div>` +
-        field('Síntomas', chips('sintomas', SINTOMAS, true)) +
-        field('Señales de alarma', chips('alarmas', ALARMAS, true)) +
-        `<div id="head-msg"></div>` +
-        field('Notas', `<input type="text" data-in="notas" value="${esc(d.notas)}">`);
+      body = chips('sintomas', SINTOMAS, true, 'center') +
+        sec('', 'Alarma', chips('alarmas', ALARMAS, true, 'center red')) +
+        `<div id="head-msg"></div>`;
       break;
   }
-  $('#sheet').innerHTML = `<div class="grab"></div>
-    <h2>${TYPES[type].em} ${TYPES[type].lb}</h2>${body}
-    <div class="actions">
-      ${form.editing ? '<button class="pill" id="f-del" style="flex:0 0 auto"><span class="danger">Borrar</span></button>' : ''}
-      <button class="pill" id="f-cancel">Cancelar</button><button class="pill primary" id="f-save">Guardar</button>
-    </div>`;
+  $('#sheet').innerHTML = `
+    <div class="f-top">
+      <button class="iconbtn" id="f-cancel" aria-label="Cerrar">${icon('cerrar')}</button>
+      <div class="f-badge">${TYPES[type].em}</div>
+      ${form.editing ? `<button class="iconbtn danger" id="f-del" aria-label="Borrar">${icon('papelera')}</button>` : '<span class="iconbtn ghost"></span>'}
+    </div>
+    <div class="f-body">${body}</div>
+    <div class="f-foot"><button class="savebtn" id="f-save" aria-label="Guardar">${icon('check')}</button></div>`;
   wireForm();
 }
 
-function stepper(key, step, decimal) {
-  return `<div class="stepper"><button type="button" data-step="${key}" data-d="${-step}">−</button>
-    <input class="bigin" type="number" inputmode="${decimal ? 'decimal' : 'numeric'}" step="${step}" data-in="${key}" value="${form.data[key]}">
-    <button type="button" data-step="${key}" data-d="${step}">+</button></div>`;
-}
+// sparring: niveles a texto (compatibilidad con informe)
+const LVL = { intLvl: ['intensidad', ['Suave', 'Media', 'Dura']], golpesLvl: ['golpesCabeza', ['Pocos', 'Algunos', 'Muchos']] };
 
 function wireForm() {
   const sh = $('#sheet'), d = form.data;
+  for (const [k, [src, opts]] of Object.entries(LVL)) if (form.type === 'entreno') d[k] = opts.indexOf(d[src]) + 1;
   sh.querySelectorAll('.chips[data-key]').forEach(g => {
     g.querySelectorAll('.chip').forEach(c => c.onclick = () => {
-      const k = g.dataset.key, v = g.dataset.num === '1' ? Number(c.dataset.v) : c.dataset.v;
-      if (g.dataset.multi === '1') {
-        const a = d[k] || (d[k] = []);
-        a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v);
-      } else d[k] = d[k] === v ? (typeof v === 'number' ? 0 : '') : v;
+      const k = g.dataset.key, v = c.dataset.v;
+      if (g.dataset.multi === '1') { const a = d[k] || (d[k] = []); a.includes(v) ? a.splice(a.indexOf(v), 1) : a.push(v); }
+      else d[k] = d[k] === v ? '' : v;
       vib();
-      if (k === 'tipos') { keepScroll(drawForm); return; }
-      g.querySelectorAll('.chip').forEach(x => {
-        const xv = g.dataset.num === '1' ? Number(x.dataset.v) : x.dataset.v;
-        x.classList.toggle('on', g.dataset.multi === '1' ? d[k].includes(xv) : d[k] === xv);
-      });
+      g.querySelectorAll('.chip').forEach(x => x.classList.toggle('on', g.dataset.multi === '1' ? d[k].includes(x.dataset.v) : d[k] === x.dataset.v));
+      if (k === 'tipos') $('#sp-box').classList.toggle('off', !d.tipos.includes('Sparring'));
       updateCalcs();
     });
   });
-  sh.querySelectorAll('[data-in]').forEach(i => i.oninput = () => {
-    d[i.dataset.in] = i.type === 'number' ? (i.value === '' ? '' : Number(i.value)) : i.value;
-    if (form.type === 'entreno' && (i.dataset.in === 'asaltos' || i.dataset.in === 'minAsalto' || i.dataset.in === 'descanso') && d.asaltos) {
-      d.minutos = Math.round(d.asaltos * (Number(d.minAsalto) || 0) + Math.max(0, d.asaltos - 1) * (Number(d.descanso) || 0));
-      const m = sh.querySelector('[data-in=minutos]'); if (m) m.value = d.minutos;
-    }
+  sh.querySelectorAll('.dots').forEach(g => {
+    g.querySelectorAll('.dotb').forEach(b => b.onclick = () => {
+      const k = g.dataset.key, v = Number(b.dataset.v);
+      d[k] = d[k] === v ? 0 : v; vib();
+      g.querySelectorAll('.dotb').forEach(x => x.classList.toggle('on', Number(x.dataset.v) <= d[k]));
+      if (LVL[k]) d[LVL[k][0]] = LVL[k][1][d[k] - 1] || '';
+    });
+  });
+  sh.querySelectorAll('.rseg').forEach(p => p.onclick = () => {
+    const v = Number(p.dataset.v); d.rpe = d.rpe === v ? 0 : v; vib();
+    sh.querySelectorAll('.rseg').forEach(x => x.classList.toggle('on', Number(x.dataset.v) <= d.rpe));
     updateCalcs();
   });
+  sh.querySelectorAll('[data-in]').forEach(i => i.oninput = () => { d[i.dataset.in] = i.value; updateCalcs(); });
   sh.querySelectorAll('[data-step]').forEach(b => b.onclick = () => {
-    const k = b.dataset.step; d[k] = Math.max(0, Math.round(((Number(d[k]) || 0) + Number(b.dataset.d)) * 10) / 10);
-    sh.querySelector(`[data-in=${k}]`).value = d[k]; vib(); updateCalcs();
+    const k = b.dataset.step, step = Number(b.dataset.d);
+    let v = (Number(d[k]) || 0) + step; v = Math.max(0, Math.round(v * 10) / 10);
+    d[k] = k === 'asaltos' && v === 0 ? '' : v;
+    vib(); updateCalcs();
   });
-  const ay = $('#ayunas'); if (ay) ay.onclick = () => { d.ayunas = !d.ayunas; ay.classList.toggle('on', d.ayunas); };
+  sh.querySelectorAll('[data-more]').forEach(b => b.onclick = () => { const x = $('#' + b.dataset.more); x.hidden = !x.hidden; b.textContent = x.hidden ? '+ notas' : '− notas'; });
+  const ay = $('#ayunas'); if (ay) ay.onclick = () => { d.ayunas = !d.ayunas; ay.classList.toggle('on', d.ayunas); vib(); };
+  // arrastre del dial de peso
+  const wd = $('#wdial');
+  if (wd) {
+    let st = null;
+    const svg = wd.querySelector('svg');
+    svg.onpointerdown = e => { st = { x: e.clientX, kg: Number(d.kg) || 0 }; try { svg.setPointerCapture(e.pointerId); } catch {} };
+    svg.onpointermove = e => { if (!st) return; const kg = Math.max(30, Math.round((st.kg + (e.clientX - st.x) / 12 * 0.1) * 10) / 10);
+      if (kg !== d.kg) { d.kg = kg; if (Math.round(kg * 10) % 5 === 0) vib(); updateCalcs(); } };
+    svg.onpointerup = svg.onpointercancel = () => { st = null; };
+  }
   const ph = $('#ph');
   if (ph) {
-    ph.onchange = async () => {
-      if (!ph.files[0]) return;
-      form.photoBlob = await shrink(ph.files[0]); form.removePhoto = false;
-      showPrev(URL.createObjectURL(form.photoBlob));
-    };
+    ph.onchange = async () => { if (!ph.files[0]) return; form.photoBlob = await shrink(ph.files[0]); form.removePhoto = false; showPrev(URL.createObjectURL(form.photoBlob)); };
     if (form.photoId && !form.removePhoto) photoGet(form.photoId).then(b => b && showPrev(URL.createObjectURL(b)));
-    else if (form.photoBlob) showPrev(URL.createObjectURL(form.photoBlob));
+    $('#ph-x').onclick = () => { form.photoBlob = null; form.removePhoto = true; $('#ph-img').hidden = true; $('#ph-wrap').classList.remove('has'); $('#ph-x').hidden = true; };
   }
-  $('#f-cancel').onclick = closeForm;
+  $('#f-cancel').onclick = () => closeForm();
   $('#f-save').onclick = saveForm;
   const del = $('#f-del');
   if (del) del.onclick = () => {
-    if (!confirm('¿Borrar este registro?')) return;
+    if (!del.classList.contains('armed')) { del.classList.add('armed'); toast('Toca otra vez para borrar'); return; }
     const e = form.editing; if (e.photo) photoDel(e.photo);
     db.entries = db.entries.filter(x => x.id !== e.id); save(); closeForm(); render(); toast('Borrado');
   };
   updateCalcs();
 }
-function showPrev(url) {
-  $('#ph-prev').innerHTML = `<img class="photo-prev" src="${url}"><button type="button" class="pill small" id="ph-x" style="margin-top:6px">Quitar foto</button>`;
-  $('#ph-x').onclick = () => { form.photoBlob = null; form.removePhoto = true; $('#ph-prev').innerHTML = ''; };
-}
-function keepScroll(fn) { $('#sheet').classList.add('static'); const y = $('#sheet').scrollTop; fn(); $('#sheet').scrollTop = y; }
+function showPrev(url) { const i = $('#ph-img'); i.src = url; i.hidden = false; $('#ph-wrap').classList.add('has'); $('#ph-x').hidden = false; }
 
 function updateCalcs() {
   const d = form.data;
-  const s = $('#calc-sleep'); if (s) s.textContent = sleepHours(d) + ' h';
-  const l = $('#calc-load'); if (l) l.textContent = carga(d);
-  const c = $('#calc-cat');
-  if (c) { const diff = d.kg - Number(db.settings.categoria); c.innerHTML = diff > 0 ? `<b>${diff.toFixed(1)} kg</b> por encima de ${db.settings.categoria}` : `Dentro de ${db.settings.categoria} kg`; }
+  if (form.type === 'sueno') drawSleepArc();
+  const l = $('#calc-load'); if (l) l.textContent = carga(d) ? 'carga ' + carga(d) : '';
+  const rv = $('#rpe-v'); if (rv) rv.textContent = d.rpe || '–';
+  document.querySelectorAll('[data-out]').forEach(o => o.textContent = d[o.dataset.out] === '' ? '—' : d[o.dataset.out]);
+  const wv = $('#w-v');
+  if (wv) {
+    wv.textContent = Number(d.kg).toFixed(1);
+    $('#w-ticks').setAttribute('transform', `rotate(${(-d.kg * 60) % 360} 100 100)`);
+    const c = $('#calc-cat'), cat = Number(db.settings.categoria);
+    if (cat) { const diff = d.kg - cat; c.textContent = diff > 0 ? `+${diff.toFixed(1)} · ${cat}` : `OK · ${cat}`; c.style.fill = diff > 0 ? 'var(--warn)' : 'var(--ok)'; }
+    else c.textContent = 'KG';
+  }
   const h = $('#head-msg');
   if (h) {
-    h.innerHTML = d.alarmas.length ? `<div class="note red"><b>Ve a urgencias o llama al 112.</b> Estas señales tras un golpe en la cabeza hay que mirarlas ya. No conduzcas y no te quedes solo.</div>`
-      : d.sintomas.length ? `<div class="note">Con síntomas, nada de sparring ni golpes en la cabeza hasta estar totalmente bien, y coméntalo con un médico antes de volver. Vuelve a hacer el chequeo mañana.</div>`
+    h.innerHTML = d.alarmas.length ? `<div class="note red"><b>Ve a urgencias o llama al 112.</b> No conduzcas y no te quedes solo.</div>`
+      : d.sintomas.length ? `<div class="note">Nada de sparring hasta estar bien. Coméntalo con un médico.</div>`
       : '';
   }
 }
@@ -465,17 +542,17 @@ async function saveForm() {
   const f = form, d = f.data;
   if (f.type === 'peso' && !(d.kg > 20)) return toast('Pon un peso válido');
   if (f.type === 'entreno' && !d.tipos.length) return toast('Elige qué has hecho');
+  delete d.intLvl; delete d.golpesLvl;
   let photo = f.photoId;
   if (f.removePhoto && photo) { photoDel(photo); photo = null; }
   if (f.photoBlob) { if (photo) photoDel(photo); photo = uid(); await photoPut(photo, f.photoBlob); }
-  if (f.editing) {
-    Object.assign(f.editing, { data: d, photo });
-  } else {
+  if (f.editing) Object.assign(f.editing, { data: d, photo });
+  else {
     const date = viewDate;
     const now = new Date(), ts = date === today() ? now.getTime() : parseD(date).setHours(now.getHours(), now.getMinutes());
     db.entries.push({ id: uid(), type: f.type, date, ts, data: d, photo });
   }
-  save(); closeForm(); render(); toast('Registro guardado');
+  save(); vib(); render(); closeForm(true);
 }
 
 // ---------- HISTORIAL ----------
