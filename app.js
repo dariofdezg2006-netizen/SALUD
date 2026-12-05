@@ -65,13 +65,29 @@ const MOMENTOS = ['Desayuno', 'Comida', 'Merienda', 'Cena', 'Snack'];
 const SINTOMAS = ['Dolor de cabeza', 'Mareo', 'Niebla mental', 'Náuseas', 'Visión borrosa', 'Sensible a luz/ruido', 'Más irritable', 'Somnolencia'];
 const ALARMAS = ['Vómitos', 'Confusión / desorientación', 'Visión doble', 'Perdí el conocimiento', 'Dolor que va a más', 'Debilidad u hormigueo'];
 
+const IC = {
+  sueno: '<path d="M20 14.5A8.5 8.5 0 1 1 9.5 4a7 7 0 0 0 10.5 10.5z"/><path d="M16 3h3l-3 3h3"/>',
+  entreno: '<path d="M7 9V7a4 4 0 0 1 4-4h3a4 4 0 0 1 4 4v6a4 4 0 0 1-4 4H9a3 3 0 0 1-3-3v-3a2 2 0 0 1 2-2h4"/><path d="M8 17v3a1 1 0 0 0 1 1h6a1 1 0 0 0 1-1v-3"/>',
+  comida: '<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10"/><path d="M17 21V3c-2 1.5-3 4-3 7v3h3"/>',
+  peso: '<rect x="3" y="4" width="18" height="16" rx="3"/><path d="M8 9a5 5 0 0 1 8 0"/><path d="M12 9.5l1.5-2"/>',
+  estado: '<path d="M2 12h4l2.5-6 4 12L15 9l1.5 3H22"/>',
+  cabeza: '<path d="M15 21v-3h2a2 2 0 0 0 2-2v-2l2-1-2-3.5A7.5 7.5 0 1 0 7 15.5V21"/><path d="M10 9.5a2 2 0 1 1 3 1.7V12"/>',
+  agua: '<path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/>',
+  hoy: '<path d="M12 2l8.5 5v10L12 22l-8.5-5V7z"/><circle cx="12" cy="12" r="3"/>',
+  historial: '<path d="M4 6h16M4 12h16M4 18h10"/>',
+  progreso: '<path d="M3 20h18"/><path d="M5 16l4-5 4 3 6-8"/>',
+  ajustes: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  camara: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+};
+const icon = (k, cls = 'ic') => `<svg class="${cls}" viewBox="0 0 24 24">${IC[k]}</svg>`;
+
 const TYPES = {
-  sueno:  { em: '😴', lb: 'Sueño' },
-  entreno:{ em: '🥊', lb: 'Entreno' },
-  comida: { em: '🍽️', lb: 'Comida' },
-  peso:   { em: '⚖️', lb: 'Peso' },
-  estado: { em: '🙂', lb: 'Cómo estoy' },
-  cabeza: { em: '🧠', lb: 'Cabeza' },
+  sueno:  { em: icon('sueno'), lb: 'Sueño' },
+  entreno:{ em: icon('entreno'), lb: 'Entreno' },
+  comida: { em: icon('comida'), lb: 'Comida' },
+  peso:   { em: icon('peso'), lb: 'Peso' },
+  estado: { em: icon('estado'), lb: 'Cómo estoy' },
+  cabeza: { em: icon('cabeza'), lb: 'Cabeza' },
 };
 
 const byDay = k => db.entries.filter(e => e.date === k).sort((a, b) => a.ts - b.ts);
@@ -94,12 +110,12 @@ function summary(e) {
       const r = d.asaltos ? ` · ${d.asaltos}×${d.minAsalto}′` : '';
       return `${(d.tipos || []).join(', ') || 'Entreno'} · ${d.minutos || 0} min${r} · RPE ${d.rpe || '?'} · carga ${carga(d)}`;
     }
-    case 'comida': return `${d.momento || ''}${d.desc ? ' · ' + d.desc : ''}${d.calidad ? ' · ' + ['', '🟢 bien', '🟡 normal', '🔴 mal'][d.calidad] : ''}`;
+    case 'comida': return `${d.momento || ''}${d.desc ? ' · ' + d.desc : ''}${d.calidad ? ' · ' + ['', 'limpia', 'normal', 'mala'][d.calidad] : ''}`;
     case 'peso': return `${d.kg} kg${d.ayunas ? ' (ayunas)' : ''}`;
     case 'estado': return `Ánimo ${d.animo || '?'} · Energía ${d.energia || '?'} · Estrés ${d.estres || '?'}${d.manos && d.manos !== 'Bien' ? ' · Manos: ' + d.manos : ''}`;
     case 'cabeza': {
       const s = [...(d.sintomas || []), ...(d.alarmas || [])];
-      return s.length ? s.join(', ') : 'Sin síntomas ✅';
+      return s.length ? s.join(', ') : 'Sin síntomas';
     }
   }
   return '';
@@ -117,75 +133,92 @@ let viewDate = today();
 function setTab(t) {
   tab = t;
   document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === t));
-  render();
+  render(true);
   window.scrollTo(0, 0);
 }
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => setTab(b.dataset.tab));
+document.querySelectorAll('[data-ic]').forEach(e => e.innerHTML = icon(e.dataset.ic));
 
-function render() {
+function render(anim = false) {
+  $('#view').classList.toggle('still', !anim);
   ({ hoy: renderHoy, historial: renderHist, progreso: renderProg, ajustes: renderAjustes })[tab]();
 }
 
 // ---------- HOY ----------
+function gauge(val, unit, frac, color, label, i) {
+  const C = 226.2, f = Math.max(0, Math.min(1, frac || 0));
+  return `<div class="stat rise" style="--i:${i}"><svg class="gauge" viewBox="0 0 100 100" style="--gc:${color}">
+    <circle class="tick spin" cx="50" cy="50" r="46" fill="none" stroke-width="1" stroke-dasharray="1.5 5"/>
+    <circle class="bgc" cx="50" cy="50" r="36" fill="none" stroke-width="5"/>
+    <circle class="fg" cx="50" cy="50" r="36" fill="none" stroke-width="5" stroke-dasharray="${C}" stroke-dashoffset="${(C * (1 - f)).toFixed(1)}" transform="rotate(-90 50 50)"/>
+    <text class="v" x="50" y="54">${val}</text><text class="u" x="50" y="67">${unit}</text></svg><small>${label}</small></div>`;
+}
+
 function renderHoy() {
   const k = viewDate, isToday = k === today();
+  const s = db.settings;
+  const dias = s.fightDate ? daysBetween(today(), s.fightDate) : null;
   $('#title').textContent = isToday ? 'Hoy' : fmtShort(k);
-  $('#subtitle').innerHTML = `${fmtDay(k)}` + (isToday ? '' : ' · <a href="#" id="go-today" style="color:var(--blue)">volver a hoy</a>');
+  $('#subtitle').innerHTML = fmtDay(k) + (dias !== null && dias >= 0 ? ` · <span style="color:var(--warn)">T-${dias} combate</span>` : '') +
+    (isToday ? '' : ' · <a href="#" id="go-today">volver a hoy</a>');
 
   const items = byDay(k);
   const has = t => items.some(e => e.type === t);
-  const st = t => { const e = items.filter(x => x.type === t).pop(); return e ? summary(e) : 'Toca para apuntar'; };
+  const st = t => { const e = items.filter(x => x.type === t).pop(); return e ? summary(e) : 'Pendiente'; };
   const hadSparring = items.some(e => e.type === 'entreno' && (e.data.tipos || []).includes('Sparring'));
   const headAlert = hadSparring && !has('cabeza');
   const comidas = items.filter(e => e.type === 'comida').length;
   const headSymptoms = items.some(e => e.type === 'cabeza' && ((e.data.sintomas || []).length || (e.data.alarmas || []).length));
 
-  const s = db.settings;
+  // indicadores
   const pesoUlt = ofType('peso').sort((a, b) => b.ts - a.ts)[0];
   const cat = Number(s.categoria);
-  let pesoStat = pesoUlt ? `${pesoUlt.data.kg}` : '—';
-  let pesoSub = cat && pesoUlt ? (pesoUlt.data.kg - cat > 0 ? `+${(pesoUlt.data.kg - cat).toFixed(1)} sobre ${cat}` : `dentro de ${cat}`) : 'kg';
-  const dias = s.fightDate ? daysBetween(today(), s.fightDate) : null;
-  const ac = acwr(today());
+  let g1;
+  if (!pesoUlt) g1 = gauge('--', 'KG', 0, 'var(--c)', 'Peso', 0);
+  else if (cat) { const diff = pesoUlt.data.kg - cat;
+    g1 = gauge(pesoUlt.data.kg, diff > 0 ? `+${diff.toFixed(1)} / ${cat}` : `OK / ${cat}`, diff > 0 ? 1 - diff / 6 : 1, diff > 0 ? (diff > 3 ? 'var(--bad)' : 'var(--warn)') : 'var(--ok)', 'Peso', 0);
+  } else g1 = gauge(pesoUlt.data.kg, 'KG', 1, 'var(--c)', 'Peso', 0);
+  const sl = ofType('sueno').sort((a, b) => b.ts - a.ts)[0];
+  const h = sl ? sleepHours(sl.data) : null;
+  const g2 = gauge(h ?? '--', 'HORAS', h ? h / 8 : 0, h == null ? 'var(--c)' : h >= 7.5 ? 'var(--ok)' : h >= 6.5 ? 'var(--c)' : 'var(--warn)', 'Sueño', 1);
+  const ac = acwr(today()), wl = weekLoad(today());
+  const g3 = gauge(wl, ac.ratio ? 'A:C ' + ac.ratio : 'CARGA 7D', ac.ratio ? ac.ratio / 2 : Math.min(1, wl / 2500), ac.ratio ? ac.color : 'var(--c)', 'Carga', 2);
 
   const w = db.water[k] || 0;
+  let i = 3;
   $('#view').innerHTML = `
-    <div class="stats">
-      <div class="stat"><b>${pesoStat}</b><small>${esc(pesoSub)}</small></div>
-      <div class="stat"><b>${weekLoad(today())}</b><small>carga 7 días</small></div>
-      ${dias !== null && dias >= 0 ? `<div class="stat"><b>${dias}</b><small>días al combate</small></div>` :
-        `<div class="stat"><b style="color:${ac.color}">${ac.ratio ?? '—'}</b><small>fatiga (A:C)</small></div>`}
-    </div>
-    ${headAlert ? `<div class="note">Has hecho sparring hoy. Haz el chequeo de 🧠 Cabeza, son 10 segundos.</div>` : ''}
+    <div class="stats">${g1}${g2}${g3}</div>
+    ${headAlert ? `<div class="note rise" style="--i:${i++}">Has hecho sparring hoy. Haz el chequeo de <b>Cabeza</b>, son 10 segundos.</div>` : ''}
     <div class="grid">
-      ${big('sueno', has('sueno'), st('sueno'))}
-      ${big('entreno', has('entreno'), has('entreno') ? items.filter(e => e.type === 'entreno').length + ' sesión(es) · ' + st('entreno') : 'Toca para apuntar')}
-      ${big('comida', has('comida'), comidas ? comidas + ' registrada(s)' : 'Foto y listo')}
-      ${big('peso', has('peso'), st('peso'))}
-      ${big('estado', has('estado'), st('estado'))}
-      ${big('cabeza', has('cabeza') && !headSymptoms, has('cabeza') ? st('cabeza') : 'Tras sparring', headAlert || headSymptoms)}
+      ${big('sueno', has('sueno'), st('sueno'), false, i++)}
+      ${big('entreno', has('entreno'), has('entreno') ? items.filter(e => e.type === 'entreno').length + ' ses. · ' + st('entreno') : 'Pendiente', false, i++)}
+      ${big('comida', has('comida'), comidas ? comidas + ' registrada(s)' : 'Foto y listo', false, i++)}
+      ${big('peso', has('peso'), st('peso'), false, i++)}
+      ${big('estado', has('estado'), st('estado'), false, i++)}
+      ${big('cabeza', has('cabeza') && !headSymptoms, has('cabeza') ? st('cabeza') : 'Tras sparring', headAlert || headSymptoms, i++)}
     </div>
-    <div class="card water">
-      <div><b>💧 Agua</b><div class="glasses">${'💧'.repeat(Math.min(w, 12)) || '<span class="muted">0 vasos</span>'}</div></div>
-      <div class="row"><button class="pill small" id="w-sub">−</button><b>${w}</b><button class="pill primary" id="w-add">+ vaso</button></div>
+    <div class="card water rise" style="--i:${i++}">
+      <div><h2 style="margin:0">Hidratación · <span style="color:var(--text)">${w}</span> vasos</h2>
+        <div class="cells">${Array.from({ length: 10 }, (_, j) => `<i class="${j < w ? 'on' : ''}"></i>`).join('')}</div></div>
+      <div class="row"><button class="pill small" id="w-sub">−</button><button class="pill primary" id="w-add">+1</button></div>
     </div>
-    <div class="card">
-      <div class="row between"><h2>Registros del día</h2>
+    <div class="card rise" style="--i:${i++}">
+      <div class="row between"><h2>Registro del día</h2>
         <div class="row"><button class="pill small" id="d-prev">‹</button><button class="pill small" id="d-next" ${isToday ? 'disabled style="opacity:.3"' : ''}>›</button></div>
       </div>
-      <div id="day-list">${items.length ? '' : '<div class="muted">Nada apuntado todavía.</div>'}</div>
+      <div id="day-list">${items.length ? '' : '<div class="muted">Sin registros.</div>'}</div>
     </div>`;
   fillEntries($('#day-list'), items);
 
   document.querySelectorAll('.big').forEach(b => b.onclick = () => openForm(b.dataset.type));
   $('#w-add').onclick = () => { db.water[k] = w + 1; save(); vib(); render(); };
   $('#w-sub').onclick = () => { db.water[k] = Math.max(0, w - 1); save(); render(); };
-  $('#d-prev').onclick = () => { viewDate = addDays(viewDate, -1); render(); };
-  $('#d-next').onclick = () => { if (!isToday) { viewDate = addDays(viewDate, 1); render(); } };
-  const gt = $('#go-today'); if (gt) gt.onclick = ev => { ev.preventDefault(); viewDate = today(); render(); };
+  $('#d-prev').onclick = () => { viewDate = addDays(viewDate, -1); render(true); };
+  $('#d-next').onclick = () => { if (!isToday) { viewDate = addDays(viewDate, 1); render(true); } };
+  const gt = $('#go-today'); if (gt) gt.onclick = ev => { ev.preventDefault(); viewDate = today(); render(true); };
 }
-function big(t, done, st, alert) {
-  return `<button class="big ${done ? 'done' : ''} ${alert ? 'alert' : ''}" data-type="${t}">
+function big(t, done, st, alert, i) {
+  return `<button class="big rise ${done ? 'done' : ''} ${alert ? 'alert' : ''}" style="--i:${i}" data-type="${t}"><i class="dot"></i>
     <span class="em">${TYPES[t].em}</span><span><div class="lb">${TYPES[t].lb}</div><div class="st">${esc(st)}</div></span></button>`;
 }
 
@@ -211,6 +244,7 @@ let form = null; // {type, data, photoBlob, photoId, editing}
 function openForm(type, entry) {
   const data = entry ? structuredClone(entry.data) : defaults(type);
   form = { type, data, editing: entry, photoId: entry?.photo || null, photoBlob: null, removePhoto: false };
+  $('#sheet').classList.remove('static');
   drawForm();
   $('#sheet-bg').hidden = false; $('#sheet').hidden = false;
   $('#sheet').scrollTop = 0;
@@ -234,9 +268,10 @@ const chips = (key, opts, multi) => `<div class="chips" data-key="${key}" data-m
   `<button type="button" class="chip ${(multi ? (form.data[key] || []).includes(o) : form.data[key] === o) ? 'on' : ''}" data-v="${esc(o)}">${esc(o)}</button>`).join('')}</div>`;
 const scale = (key, n = 5, labels) => `<div class="chips scale" data-key="${key}" data-num="1">${Array.from({ length: n }, (_, i) => i + 1).map(v =>
   `<button type="button" class="chip ${form.data[key] === v ? 'on' : ''}" data-v="${v}">${labels ? labels[v - 1] : v}</button>`).join('')}</div>`;
+const cap = (a, b) => `<div class="scale-cap"><span>${a}</span><span>${b}</span></div>`;
 const field = (label, inner) => `<div class="field"><label>${label}</label>${inner}</div>`;
 const photoField = (hint) => field('Foto (opcional)', `
-  <label class="photo-btn">📷 <span>${hint}</span><input type="file" accept="image/*" capture="environment" id="ph" hidden></label>
+  <label class="photo-btn">${icon('camara')} <span>${hint}</span><input type="file" accept="image/*" capture="environment" id="ph" hidden></label>
   <div id="ph-prev"></div>`);
 
 function drawForm() {
@@ -246,7 +281,7 @@ function drawForm() {
     case 'sueno':
       body = `<div class="row">${field('Me acosté', `<input type="time" data-in="acostarse" value="${d.acostarse}">`)}${field('Me levanté', `<input type="time" data-in="levantarse" value="${d.levantarse}">`)}</div>
         <div class="calc">Total: <b id="calc-sleep">${sleepHours(d)} h</b></div><br>
-        ${field('¿Qué tal dormiste?', scale('calidad', 5, ['😫', '😕', '😐', '🙂', '😴']))}
+        ${field('¿Qué tal dormiste?', scale('calidad', 5) + cap('Fatal', 'Perfecto'))}
         ${field('Notas', `<input type="text" data-in="notas" value="${esc(d.notas)}" placeholder="Me desperté varias veces…">`)}`;
       break;
     case 'entreno': {
@@ -256,7 +291,7 @@ function drawForm() {
         `<div class="row">${field('Asaltos', `<input type="number" inputmode="numeric" data-in="asaltos" value="${d.asaltos}" placeholder="—">`)}
           ${field('Min/asalto', `<input type="number" inputmode="decimal" data-in="minAsalto" value="${d.minAsalto}">`)}
           ${field('Descanso', `<input type="number" inputmode="decimal" data-in="descanso" value="${d.descanso}">`)}</div>` +
-        field('Esfuerzo (RPE): 1 = paseo, 10 = a muerte', scale('rpe', 10)) +
+        field('Esfuerzo (RPE)', scale('rpe', 10) + cap('Paseo', 'A muerte')) +
         `<div class="calc">Carga de la sesión: <b id="calc-load">${carga(d)}</b> (RPE × minutos)</div><br>` +
         (sp ? `<div class="card" style="background:var(--card2)">
           ${field('Sparring: intensidad', chips('intensidad', ['Suave', 'Media', 'Dura']))}
@@ -271,7 +306,7 @@ function drawForm() {
         field('Momento', chips('momento', MOMENTOS)) +
         field('Qué era (opcional)', `<input type="text" data-in="desc" value="${esc(d.desc)}" placeholder="Pollo con arroz…">`) +
         field('¿Llevaba proteína?', chips('proteina', ['Sí', 'Poca', 'No'])) +
-        field('¿Cómo de limpia?', scale('calidad', 3, ['🟢 Bien', '🟡 Normal', '🔴 Mal']));
+        field('¿Cómo de limpia?', scale('calidad', 3, ['Limpia', 'Normal', 'Mala']));
       break;
     case 'peso':
       body = field('Peso (kg)', stepper('kg', 0.1, true)) +
@@ -280,10 +315,10 @@ function drawForm() {
         photoField('Foto a la báscula');
       break;
     case 'estado':
-      body = field('Ánimo', scale('animo', 5, ['😞', '😕', '😐', '🙂', '😄'])) +
-        field('Energía', scale('energia', 5, ['🪫', '1/2', '😐', '⚡', '🔥'])) +
-        field('Estrés', scale('estres', 5, ['Nada', 'Poco', 'Algo', 'Mucho', 'A tope'])) +
-        field('Agujetas', scale('agujetas', 5, ['0', '1', '2', '3', '4'])) +
+      body = field('Ánimo', scale('animo', 5) + cap('Hundido', 'A tope')) +
+        field('Energía', scale('energia', 5) + cap('Vacío', 'Lleno')) +
+        field('Estrés', scale('estres', 5) + cap('Nada', 'Máximo')) +
+        field('Agujetas', scale('agujetas', 5) + cap('Ninguna', 'Muchas')) +
         field('Manos / nudillos', chips('manos', ['Bien', 'Molestia', 'Dolor'])) +
         field('Molestias (zona)', `<input type="text" data-in="molestias" value="${esc(d.molestias)}" placeholder="Hombro dcho., costillas…">`);
       break;
@@ -365,14 +400,14 @@ function showPrev(url) {
   $('#ph-prev').innerHTML = `<img class="photo-prev" src="${url}"><button type="button" class="pill small" id="ph-x" style="margin-top:6px">Quitar foto</button>`;
   $('#ph-x').onclick = () => { form.photoBlob = null; form.removePhoto = true; $('#ph-prev').innerHTML = ''; };
 }
-function keepScroll(fn) { const y = $('#sheet').scrollTop; fn(); $('#sheet').scrollTop = y; }
+function keepScroll(fn) { $('#sheet').classList.add('static'); const y = $('#sheet').scrollTop; fn(); $('#sheet').scrollTop = y; }
 
 function updateCalcs() {
   const d = form.data;
   const s = $('#calc-sleep'); if (s) s.textContent = sleepHours(d) + ' h';
   const l = $('#calc-load'); if (l) l.textContent = carga(d);
   const c = $('#calc-cat');
-  if (c) { const diff = d.kg - Number(db.settings.categoria); c.innerHTML = diff > 0 ? `<b>${diff.toFixed(1)} kg</b> por encima de ${db.settings.categoria}` : `Dentro de ${db.settings.categoria} kg ✅`; }
+  if (c) { const diff = d.kg - Number(db.settings.categoria); c.innerHTML = diff > 0 ? `<b>${diff.toFixed(1)} kg</b> por encima de ${db.settings.categoria}` : `Dentro de ${db.settings.categoria} kg`; }
   const h = $('#head-msg');
   if (h) {
     h.innerHTML = d.alarmas.length ? `<div class="note red"><b>Ve a urgencias o llama al 112.</b> Estas señales tras un golpe en la cabeza hay que mirarlas ya. No conduzcas y no te quedes solo.</div>`
@@ -395,7 +430,7 @@ async function saveForm() {
     const now = new Date(), ts = date === today() ? now.getTime() : parseD(date).setHours(now.getHours(), now.getMinutes());
     db.entries.push({ id: uid(), type: f.type, date, ts, data: d, photo });
   }
-  save(); closeForm(); render(); toast('Guardado ✅');
+  save(); closeForm(); render(); toast('Registro guardado');
 }
 
 // ---------- HISTORIAL ----------
@@ -404,9 +439,9 @@ function renderHist() {
   $('#subtitle').textContent = `${db.entries.length} registros`;
   const days = [...new Set(db.entries.map(e => e.date))].sort().reverse();
   $('#view').innerHTML = days.length ? '' : '<div class="card muted">Aún no hay nada. Empieza desde la pestaña Hoy.</div>';
-  days.slice(0, 60).forEach(k => {
-    const h = document.createElement('div'); h.className = 'day-h'; h.textContent = fmtDay(k) + (db.water[k] ? ` · 💧${db.water[k]}` : '');
-    const c = document.createElement('div'); c.className = 'card';
+  days.slice(0, 60).forEach((k, n) => {
+    const h = document.createElement('div'); h.className = 'day-h'; h.textContent = fmtDay(k) + (db.water[k] ? ` · agua ${db.water[k]}` : '');
+    const c = document.createElement('div'); c.className = 'card rise'; c.style.setProperty('--i', n); h.className += ' rise'; h.style.setProperty('--i', n);
     fillEntries(c, byDay(k));
     h.onclick = () => { viewDate = k; setTab('hoy'); };
     $('#view').append(h, c);
@@ -443,26 +478,32 @@ function series(type, fn, n) {
 function lineChart(pts, { ref, unit = '' } = {}) {
   const vals = pts.filter(p => p.v != null).map(p => p.v);
   if (vals.length < 2) return '<div class="muted">Apunta al menos 2 días para ver la gráfica.</div>';
-  const W = 340, H = 150, P = 26;
+  const W = 340, H = 150, P = 28;
   let lo = Math.min(...vals, ref ?? Infinity), hi = Math.max(...vals, ref ?? -Infinity);
   if (hi - lo < 1) { hi += .5; lo -= .5; }
   const x = i => P + i * (W - P - 6) / (pts.length - 1), y = v => H - 18 - (v - lo) / (hi - lo) * (H - 30);
-  let path = '', dots = '';
-  pts.forEach((p, i) => { if (p.v == null) return; path += (path ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.v).toFixed(1); dots += `<circle cx="${x(i)}" cy="${y(p.v)}" r="2.5" fill="var(--accent)"/>`; });
-  const refL = ref ? `<line x1="${P}" x2="${W - 6}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--ok)" stroke-dasharray="4 4"/><text x="${W - 8}" y="${y(ref) - 4}" text-anchor="end">${ref}${unit}</text>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}">
-    <text x="2" y="${y(hi) + 4}">${hi.toFixed(1)}</text><text x="2" y="${y(lo) + 4}">${lo.toFixed(1)}</text>
-    ${refL}<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2"/>${dots}
+  let path = '', area = '', last = null, firstX = null;
+  pts.forEach((p, i) => { if (p.v == null) return; const c = x(i).toFixed(1) + ' ' + y(p.v).toFixed(1);
+    path += (path ? 'L' : 'M') + c; if (firstX == null) firstX = x(i); last = [x(i), y(p.v)]; });
+  area = path + `L${last[0]} ${H - 18}L${firstX} ${H - 18}Z`;
+  const grid = [0, .25, .5, .75, 1].map(f => { const yy = H - 18 - f * (H - 30); return `<line class="grid-l" x1="${P}" x2="${W - 6}" y1="${yy}" y2="${yy}"/>`; }).join('');
+  const refL = ref ? `<line x1="${P}" x2="${W - 6}" y1="${y(ref)}" y2="${y(ref)}" stroke="var(--ok)" stroke-dasharray="4 4"/><text x="${W - 8}" y="${y(ref) - 4}" text-anchor="end" style="fill:var(--ok)">${ref}${unit}</text>` : '';
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}"><defs><linearGradient id="ag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#00d4ff" stop-opacity=".35"/><stop offset="1" stop-color="#00d4ff" stop-opacity="0"/></linearGradient></defs>
+    ${grid}<text x="0" y="${y(hi) + 3}">${hi.toFixed(1)}</text><text x="0" y="${y(lo) + 3}">${lo.toFixed(1)}</text>
+    ${refL}<path d="${area}" fill="url(#ag)" style="animation:fade 1.6s both"/><path class="ln" d="${path}" fill="none" stroke-width="2"/>
+    <circle cx="${last[0]}" cy="${last[1]}" r="4" fill="#000" stroke="var(--c)" stroke-width="2" style="filter:drop-shadow(0 0 4px var(--c))"/>
     <text x="${P}" y="${H - 2}">${fmtShort(pts[0].k)}</text><text x="${W - 6}" y="${H - 2}" text-anchor="end">hoy</text></svg>`;
 }
-function barChart(pts, { ref, color = 'var(--blue)', label = p => '' } = {}) {
+function barChart(pts, { ref, color = 'var(--c)', label = p => '' } = {}) {
   const vals = pts.map(p => p.v || 0);
   if (!vals.some(Boolean)) return '<div class="muted">Sin datos todavía.</div>';
   const W = 340, H = 150, hi = Math.max(...vals, ref || 0) || 1, bw = (W - 10) / pts.length;
-  const bars = pts.map((p, i) => { const h = (p.v || 0) / hi * (H - 34); return `<rect x="${5 + i * bw + 2}" y="${H - 18 - h}" width="${bw - 4}" height="${h}" rx="3" fill="${color}"/>` +
+  const grid = [.25, .5, .75, 1].map(f => { const yy = H - 18 - f * (H - 34); return `<line class="grid-l" x1="5" x2="${W - 5}" y1="${yy}" y2="${yy}"/>`; }).join('');
+  const bars = pts.map((p, i) => { const h = (p.v || 0) / hi * (H - 34); return `<rect class="bar" style="animation-delay:${i * 40}ms" x="${5 + i * bw + 2}" y="${H - 18 - h}" width="${bw - 4}" height="${h}" fill="${color}" fill-opacity=".28" stroke="${color}" stroke-width="1"/>` +
+    (h ? `<rect class="bar" style="animation-delay:${i * 40}ms" x="${5 + i * bw + 2}" y="${H - 18 - h}" width="${bw - 4}" height="2" fill="${color}"/>` : '') +
     (label(p, i) ? `<text x="${5 + i * bw + bw / 2}" y="${H - 4}" text-anchor="middle">${label(p, i)}</text>` : ''); }).join('');
   const r = ref ? `<line x1="5" x2="${W - 5}" y1="${H - 18 - ref / hi * (H - 34)}" y2="${H - 18 - ref / hi * (H - 34)}" stroke="var(--ok)" stroke-dasharray="4 4"/>` : '';
-  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${bars}${r}</svg>`;
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}">${grid}${bars}${r}</svg>`;
 }
 
 function weeklyReport() {
@@ -488,13 +529,13 @@ function weeklyReport() {
   };
   const a = stats(wk(0)), b = stats(wk(1));
   const L = [];
-  L.push(`📅 Semana ${fmtShort(addDays(t, -6))} – ${fmtShort(t)}`);
-  L.push(`😴 Sueño: ${a.sueno ? a.sueno.toFixed(1) + ' h/noche' : 'sin datos'} (${a.noches} noches)${b.sueno && a.sueno ? ` · antes ${b.sueno.toFixed(1)} h` : ''}`);
-  L.push(`🥊 Entrenos: ${a.sesiones} · carga ${a.carga}${b.carga ? ` (${a.carga >= b.carga ? '+' : ''}${Math.round((a.carga - b.carga) / b.carga * 100)}% vs semana anterior)` : ''}`);
-  if (a.sparring) L.push(`🤜 Sparring: ${a.sparring} sesión(es), ${a.duros} dura(s)`);
-  if (a.peso) L.push(`⚖️ Peso: ${a.peso} kg${b.peso ? ` (${a.peso - b.peso >= 0 ? '+' : ''}${(a.peso - b.peso).toFixed(1)})` : ''}${db.settings.categoria ? ` · categoría ${db.settings.categoria}` : ''}`);
-  if (a.comidas) L.push(`🍽️ Comidas apuntadas: ${a.comidas} (${a.malas} malas, ${a.sinProt} sin proteína)`);
-  L.push(`💧 Agua: ${a.agua.toFixed(1)} vasos/día`);
+  L.push(`// SEMANA ${fmtShort(addDays(t, -6))} – ${fmtShort(t)}`);
+  L.push(`SUEÑO     ${a.sueno ? a.sueno.toFixed(1) + ' h/noche' : 'sin datos'} (${a.noches} noches)${b.sueno && a.sueno ? ` · antes ${b.sueno.toFixed(1)} h` : ''}`);
+  L.push(`ENTRENOS  ${a.sesiones} · carga ${a.carga}${b.carga ? ` (${a.carga >= b.carga ? '+' : ''}${Math.round((a.carga - b.carga) / b.carga * 100)}% vs semana anterior)` : ''}`);
+  if (a.sparring) L.push(`SPARRING  ${a.sparring} sesión(es), ${a.duros} dura(s)`);
+  if (a.peso) L.push(`PESO      ${a.peso} kg${b.peso ? ` (${a.peso - b.peso >= 0 ? '+' : ''}${(a.peso - b.peso).toFixed(1)})` : ''}${db.settings.categoria ? ` · categoría ${db.settings.categoria}` : ''}`);
+  if (a.comidas) L.push(`COMIDAS   ${a.comidas} (${a.malas} malas, ${a.sinProt} sin proteína)`);
+  L.push(`AGUA      ${a.agua.toFixed(1)} vasos/día`);
   const tips = [];
   if (a.sueno && a.sueno < 7) tips.push('Duermes menos de 7 h: es lo primero que mejoraría tu rendimiento y recuperación.');
   if (a.cabeza) tips.push(`Has tenido síntomas en la cabeza ${a.cabeza} día(s). Nada de sparring hasta estar bien y consúltalo con un médico.`);
@@ -507,7 +548,7 @@ function weeklyReport() {
     if (dd > 0 && diff > 0) tips.push(`Te quedan ${diff.toFixed(1)} kg en ${dd} días (${(diff / dd * 7).toFixed(2)} kg/semana). Más de ~1% del peso por semana ya es agresivo.`);
   }
   if (!tips.length) tips.push('Semana estable. Sigue así y no dejes de apuntar.');
-  return L.join('\n') + '\n\n💡 ' + tips.join('\n💡 ');
+  return L.join('\n') + '\n\n» ' + tips.join('\n» ');
 }
 
 function renderProg() {
@@ -519,16 +560,16 @@ function renderProg() {
   const weeks = Array.from({ length: 8 }, (_, i) => { const end = addDays(today(), -7 * (7 - i)); return { k: end, v: weekLoad(end) }; });
   const ac = acwr(today());
   $('#view').innerHTML = `
-    <div class="card"><div class="row between"><h2>📝 Informe semanal</h2><button class="pill small" id="copy">Copiar</button></div>
-      <div class="report" id="rep">${esc(weeklyReport())}</div></div>
-    <div class="card"><h2>⚖️ Peso (60 días)</h2>${lineChart(peso, { ref: cat, unit: ' kg' })}
+    <div class="card rise" style="--i:0"><div class="row between"><h2>Informe semanal</h2><button class="pill small" id="copy">Copiar</button></div>
+      <div class="report" id="rep">${esc(weeklyReport()).replace(/^(\/\/.*|[A-ZÑ]+ )/gm, '<span class="k">$1</span>').replace(/^(» .*)$/gm, '<span class="tip">$1</span>')}</div></div>
+    <div class="card rise" style="--i:1"><h2>Peso · 60 días</h2>${lineChart(peso, { ref: cat, unit: ' kg' })}
       ${cat ? '<div class="legend">Línea verde: tu categoría</div>' : '<div class="legend">Pon tu categoría en Ajustes para ver la línea objetivo.</div>'}</div>
-    <div class="card"><h2>😴 Sueño (14 días)</h2>${barChart(sueno, { ref: 8, color: 'var(--blue)', label: (p, i) => i % 2 ? '' : parseD(p.k).getDate() })}
+    <div class="card rise" style="--i:2"><h2>Sueño · 14 días</h2>${barChart(sueno, { ref: 8, color: 'var(--c2)', label: (p, i) => i % 2 ? '' : parseD(p.k).getDate() })}
       <div class="legend">Línea verde: 8 h</div></div>
-    <div class="card"><h2>🥊 Carga semanal</h2>${barChart(weeks, { color: 'var(--accent)', label: (p, i) => i === 7 ? 'esta' : '' })}
+    <div class="card rise" style="--i:3"><h2>Carga semanal</h2>${barChart(weeks, { color: 'var(--c)', label: (p, i) => i === 7 ? 'esta' : '' })}
       <div class="legend">Carga = RPE × minutos, sumada por semana (8 semanas).</div></div>
-    <div class="card"><h2>🔋 Fatiga (carga aguda : crónica)</h2>
-      <div class="row"><b style="font-size:30px;color:${ac.color}">${ac.ratio ?? '—'}</b><div class="muted grow">${ac.txt}</div></div>
+    <div class="card rise" style="--i:4"><h2>Fatiga · aguda : crónica</h2>
+      <div class="row"><b class="big-num" style="color:${ac.color};text-shadow:0 0 12px ${ac.color}">${ac.ratio ?? '—'}</b><div class="muted grow">${ac.txt}</div></div>
       <div class="legend">Última semana frente a la media del último mes. Entre 0,8 y 1,3 es la zona segura.</div></div>`;
   $('#copy').onclick = async () => { try { await navigator.clipboard.writeText($('#rep').textContent); toast('Copiado'); } catch { toast('No se pudo copiar'); } };
 }
@@ -540,24 +581,24 @@ function renderAjustes() {
   const s = db.settings;
   const cats = [60, 63.5, 65, 67, 70, 71, 75];
   $('#view').innerHTML = `
-    <div class="card">
+    <div class="card rise" style="--i:0">
       <div class="field"><label>Mi categoría (límite en kg)</label>
         <div class="chips" id="cats">${cats.map(c => `<button class="chip ${Number(s.categoria) === c ? 'on' : ''}" data-c="${c}">${String(c).replace('.', ',')}</button>`).join('')}</div>
         <input type="number" inputmode="decimal" id="cat" value="${s.categoria}" placeholder="Otra…" style="margin-top:8px"></div>
       <div class="field"><label>Próximo combate (opcional)</label><input type="date" id="fight" value="${s.fightDate}"></div>
       ${s.fightDate ? '<button class="pill small" id="nofight">Quitar fecha</button>' : ''}
     </div>
-    <div class="card">
+    <div class="card rise" style="--i:1">
       <h2>Copia de seguridad</h2>
       <div class="muted" style="margin-bottom:10px">Tus datos están solo en este móvil. Exporta de vez en cuando y guarda el archivo en iCloud/Drive.</div>
-      <div class="row"><button class="pill grow" id="exp">⬇️ Exportar</button>
-        <label class="pill grow" style="text-align:center">⬆️ Importar<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
+      <div class="row"><button class="pill grow" id="exp">Exportar</button>
+        <label class="pill grow" style="text-align:center">Importar<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
     </div>
-    <div class="card">
+    <div class="card rise" style="--i:2">
       <h2>Instalar en el iPhone</h2>
       <div class="muted">Abre esta web en Safari → botón Compartir → <b>Añadir a pantalla de inicio</b>. Se abrirá a pantalla completa como una app y funciona sin conexión.</div>
     </div>
-    <div class="card"><button class="pill" id="wipe"><span class="danger">Borrar todos los datos</span></button></div>
+    <div class="card rise" style="--i:3"><button class="pill" id="wipe"><span class="danger">Borrar todos los datos</span></button></div>
     <div class="muted" style="text-align:center">Salud · v1</div>`;
   const setCat = v => { s.categoria = v === '' ? '' : Number(v); save(); renderAjustes(); };
   document.querySelectorAll('#cats .chip').forEach(c => c.onclick = () => setCat(Number(s.categoria) === Number(c.dataset.c) ? '' : c.dataset.c));
@@ -592,7 +633,7 @@ async function importData(ev) {
     if (j.app !== 'salud' || !j.db?.entries) throw 0;
     if (!confirm(`Importar ${j.db.entries.length} registros? Se sustituyen los datos actuales.`)) return;
     for (const [id, data] of Object.entries(j.fotos || {})) await photoPut(id, await (await fetch(data)).blob());
-    db = Object.assign(structuredClone(DEF), j.db); save(); toast('Importado ✅'); render();
+    db = Object.assign(structuredClone(DEF), j.db); save(); toast('Datos importados'); render();
   } catch { toast('Archivo no válido'); }
 }
 
@@ -600,8 +641,10 @@ async function importData(ev) {
 // Al volver a la app otro día, la pantalla Hoy salta a la fecha nueva
 let lastDay = today();
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && today() !== lastDay) { if (viewDate === lastDay) viewDate = today(); lastDay = today(); if (!form) render(); }
+  if (document.visibilityState === 'visible' && today() !== lastDay) { if (viewDate === lastDay) viewDate = today(); lastDay = today(); if (!form) render(true); }
 });
 if (navigator.storage?.persist) navigator.storage.persist();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
-render();
+render(true);
+const clock = () => { const c = $('#clock'); if (c) c.textContent = new Date().toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }); };
+clock(); setInterval(clock, 15000);

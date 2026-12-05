@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#111318">
+<meta name="theme-color" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -16,6 +16,7 @@
 </head>
 <body>
 <header class="top">
+  <div class="sys"><span>SALUD // SYS ONLINE</span><span id="clock"></span></div>
   <h1 id="title">Hoy</h1>
   <div id="subtitle" class="muted"></div>
 </header>
@@ -23,10 +24,10 @@
 <main id="view"></main>
 
 <nav class="tabs">
-  <button data-tab="hoy" class="on"><span>🏠</span>Hoy</button>
-  <button data-tab="historial"><span>📋</span>Historial</button>
-  <button data-tab="progreso"><span>📈</span>Progreso</button>
-  <button data-tab="ajustes"><span>⚙️</span>Ajustes</button>
+  <button data-tab="hoy" class="on"><span data-ic="hoy"></span>Hoy</button>
+  <button data-tab="historial"><span data-ic="historial"></span>Historial</button>
+  <button data-tab="progreso"><span data-ic="progreso"></span>Progreso</button>
+  <button data-tab="ajustes"><span data-ic="ajustes"></span>Ajustes</button>
 </nav>
 
 <div id="sheet-bg" class="sheet-bg" hidden></div>
